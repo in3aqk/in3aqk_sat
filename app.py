@@ -1,4 +1,5 @@
 """Previsione passaggi dei satelliti radioamatoriali attivi, su misura per una stazione in valle."""
+import html
 import json
 import math
 import sys
@@ -10,8 +11,8 @@ from PySide6.QtCore import QObject, QPointF, QRectF, QStandardPaths, Qt, QThread
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
-    QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
-    QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPushButton, QSpinBox, QSplitter, QSystemTrayIcon, QTableWidget,
+    QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
+    QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea, QSpinBox, QSplitter, QSystemTrayIcon, QTableWidget,
     QTableWidgetItem, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
@@ -234,8 +235,8 @@ class HorizonBase(QWidget):
 
 class Polar(HorizonBase):
     def geom(self):
-        r = min(self.width(), self.height() - 24) / 2 - 24
-        return QPointF(self.width() / 2, (self.height() + 20) / 2), max(r, 10)
+        r = min(self.width(), self.height() - 36) / 2 - 24
+        return QPointF(self.width() / 2, (self.height() + 34) / 2), max(r, 10)
 
     def pt(self, az, el):
         c, r = self.geom()
@@ -294,7 +295,8 @@ class Polar(HorizonBase):
         if self.hover is not None:
             p.setPen(QPen(QColor(AMBER), 1))
             p.drawLine(c, self.pt(self.hover, 0))
-        p.drawText(8, 16, self.readout(self.hover) if self.hover is not None
+        p.drawText(QRectF(4, 0, self.width() - 8, 36), Qt.AlignLeft | Qt.TextWordWrap,
+                   self.readout(self.hover) if self.hover is not None
                    else T("Marrone: monti · rosso: non ricevibile · verde: tratto utile"))
 
 
@@ -631,6 +633,32 @@ def table(headers):
     return t
 
 
+class Details(QDialog):
+    """Finestra con tutti i dati del passaggio selezionato; resta aperta e segue la selezione."""
+    def __init__(self, win):
+        super().__init__(win)
+        self.resize(900, 640)
+        self.info = QLabel()
+        self.info.setWordWrap(True)
+        self.info.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.info.setAlignment(Qt.AlignTop)
+        self.info.setMargin(8)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidget(self.info)
+        self.polar = Polar(win)
+        self.track = table([T("Ora"), T("Azimut"), T("Elevazione"), T("Distanza km"), "Downlink MHz", "Uplink MHz",
+                            T("Segnale dB"), T("Utile")])
+        self.track.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        top = QHBoxLayout()
+        top.addWidget(scroll, 3)
+        top.addWidget(self.polar, 2)
+        lay = QVBoxLayout(self)
+        lay.addLayout(top, 3)
+        lay.addWidget(self.track, 2)
+
+
 class Main(QMainWindow):
     def __init__(self, autoload=True):
         super().__init__()
@@ -686,9 +714,12 @@ class Main(QMainWindow):
         filt.addWidget(self.utc)
         filt.addStretch()
 
-        self.tab_pass = table([T("Fra"), "Satellite", T("Tipo"), T("Qualità"), "AOS", "Az", "TCA", T("El max"), "Az", "LOS", "Az",
-                               T("Durata"), T("Utile da"), T("Utile a"), "Downlink", "Uplink", T("Note")])
+        self.tab_pass = table([T("Fra"), T("Satellite"), T("Modo"), T("Qualità"), T("Inizio"), T("Punta a"),
+                               T("El max"), T("Tempo utile")])
+        self.tab_pass.horizontalHeader().setStretchLastSection(True)
+        self.tab_pass.setToolTip(T("Clic su un passaggio per i dettagli"))
         self.tab_pass.itemSelectionChanged.connect(self.select)
+        self.tab_pass.cellClicked.connect(self.open_details)
         pw = QWidget()
         pl = QVBoxLayout(pw)
         pl.addLayout(filt)
@@ -715,19 +746,11 @@ class Main(QMainWindow):
         tabs.setCornerWidget(self.everything)
 
         self.map, self.polar, self.pano = WorldMap(self), Polar(self), Panorama(self)
-        self.info = QLabel(T("Seleziona un passaggio"))
-        self.info.setWordWrap(True)
-        self.info.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.info.setAlignment(Qt.AlignTop)
-        self.track = table([T("Ora"), T("Azimut"), T("Elevazione"), T("Distanza km"), "Downlink MHz", "Uplink MHz", T("Segnale dB"), T("Utile")])
-        dw = QWidget()
-        dl = QVBoxLayout(dw)
-        dl.addWidget(self.info)
-        dl.addWidget(self.track, 1)
+        self.details = Details(self)
+        self.info, self.track = self.details.info, self.details.track
         low = QTabWidget()
         low.addTab(self.pano, T("Orizzonte 360°"))
         low.addTab(self.polar, T("Vista polare"))
-        low.addTab(dw, T("Dettaglio passaggio"))
         right = QSplitter(Qt.Vertical)
         right.addWidget(self.map)
         right.addWidget(low)
@@ -735,7 +758,7 @@ class Main(QMainWindow):
         split = QSplitter()
         split.addWidget(tabs)
         split.addWidget(right)
-        split.setSizes([860, 640])
+        split.setSizes([720, 780])
         root = QWidget()
         rl = QVBoxLayout(root)
         rl.addLayout(top)
@@ -911,27 +934,14 @@ class Main(QMainWindow):
         t.blockSignals(True)
         t.setRowCount(len(rows))
         for i, p in enumerate(rows):
-            tx, w, notes = p.mode["tx"], p.windows, []
-            if p.sat.norad == core.ISS and core.iss_note(p.mode):
-                notes.append(core.iss_note(p.mode))
-            if p.sat.norad == core.ISS:
-                notes.append(T("equipaggio ↓ 145.800"))
-            if p.beaten_by:
-                notes.append(T("coincide con ") + p.beaten_by.sat.name)
-            if tx["tone"]:
-                notes.append(T("tono ") + T(tx["tone"]))
-            if p.sat.norad == 7530 and not p.sun:
-                notes.append(T("in ombra: AO-7 spento"))
-            cells = [Cell(countdown(p.aos - now)), Cell(p.sat.name, color=RED if p.prio == 0 else None),
+            w = p.windows
+            first, last = (w[0][0], w[-1][1]) if w else (0, len(p.t) - 1)
+            cells = [Cell(countdown(p.t[first] - now)), Cell(p.sat.name, color=RED if p.prio == 0 else None),
                      Cell(p.mode["mode"]), Cell(T(core.STAR_TEXT[p.stars]), color=STAR_COLORS[p.stars]),
-                     Cell(self.hhmm(p.aos, day=True)), Cell(f"{p.az[0]:.0f}°"), Cell(self.hhmm(p.tca)),
-                     Cell(f"{p.el[p.imax]:.0f}°"), Cell(f"{p.az[p.imax]:.0f}°"), Cell(self.hhmm(p.los)),
-                     Cell(f"{p.az[-1]:.0f}°"), Cell(dur(p.los - p.aos)),
-                     Cell(self.hhmm(p.t[w[0][0]], True) if w else "—", color=GREEN),
-                     Cell(self.hhmm(p.t[w[-1][1]], True) if w else "—", color=GREEN),
-                     Cell(mhz(tx["dl"])), Cell(mhz(tx["ul"])), Cell(" · ".join(notes))]
+                     Cell(self.hhmm(p.t[first], day=True)), Cell(f"{p.az[first]:.0f}° → {p.az[last]:.0f}°"),
+                     Cell(f"{p.el[p.imax]:.0f}°"), Cell(f"{p.usable_s / 60:.0f} min" if w else "—")]
             for j, c in enumerate(cells):
-                if p.beaten_by and j not in (3, 12, 13):
+                if p.beaten_by and j != 3:
                     c.setForeground(QColor(MUTED))
                 t.setItem(i, j, c)
         t.blockSignals(False)
@@ -943,8 +953,8 @@ class Main(QMainWindow):
             self.select()
         else:
             self.selected = None
-            self.info.setText(T("Nessun passaggio con questi filtri"))
-            self.track.setRowCount(0)
+            self.details.close()
+            self.statusBar().showMessage(T("Nessun passaggio con questi filtri"))
             self.repaint_views()
         self.tick()
 
@@ -954,22 +964,39 @@ class Main(QMainWindow):
             return
         p = self.selected = self.shown[i]
         tx = p.mode["tx"]
-        win = "; ".join(f"{self.hhmm(p.t[a], True)} (az {p.az[a]:.0f}°, el {p.el[a]:.0f}°) → "
-                        f"{self.hhmm(p.t[b], True)} (az {p.az[b]:.0f}°, el {p.el[b]:.0f}°)"
-                        for a, b in p.windows) or T("nessuno")
         shift = tx["dl"][0] * np.abs(p.rate).max() / core.C_KMS / 1000
-        others = "".join(f"<br>{t['desc']}: ↓ {mhz(t['dl'])} ↑ {mhz(t['ul'])} {T(t['tone'])}"
-                         for t in p.sat.tx if t is not tx)
-        self.info.setText(
-            f"<b style='font-size:16px'>{p.sat.name}</b> · {p.mode['mode']} · {T(core.STAR_TEXT[p.stars])} · "
-            f"NORAD {p.sat.norad}<br>"
-            f"AOS {self.hhmm(p.aos, True, True)} az {p.az[0]:.0f}° · TCA {self.hhmm(p.tca, True)} "
-            f"el {p.el[p.imax]:.0f}° az {p.az[p.imax]:.0f}° · LOS {self.hhmm(p.los, True)} az {p.az[-1]:.0f}°<br>"
-            f"<b>{L('Tratti utili', 'Usable parts')}:</b> {win}<br>"
-            f"<b>↓ {mhz(tx['dl'])} ↑ {mhz(tx['ul'])} MHz</b> {'· ' + T('tono ') + T(tx['tone']) if tx['tone'] else ''}"
-            f"{L(' · transponder invertente', ' · inverting transponder') if tx['invert'] else ''} · Doppler max ±{shift:.1f} kHz · "
-            f"{L('al TCA satellite', 'satellite at TCA')} "
-            f"{L('al sole', 'sunlit') if p.sun else L('in ombra', 'in eclipse')}{others}")
+        notes = []
+        if p.sat.norad == core.ISS and core.iss_note(p.mode):
+            notes.append(core.iss_note(p.mode))
+        if p.beaten_by:
+            notes.append(T("coincide con ") + p.beaten_by.sat.name)
+        if p.sat.norad == 7530 and not p.sun:
+            notes.append(T("in ombra: AO-7 spento"))
+
+        def row(name, i):
+            return (f"<tr><td><b>{name}</b></td><td>{self.hhmm(p.t[i], True)}</td>"
+                    f"<td>az {p.az[i]:.0f}°</td><td>el {p.el[i]:.0f}°</td></tr>")
+        marks = [(0, 0, "AOS"), (p.imax, 1, "TCA"), (len(p.t) - 1, 3, "LOS")]
+        for a, b in p.windows:
+            marks += [(a, 1, T("Utile da")), (b, 2, T("Utile a"))]
+        times = "".join(row(name, i) for i, _, name in sorted(marks))
+        others = "".join(f"<tr><td>↓ {mhz(t['dl'])}</td><td>↑ {mhz(t['ul'])}</td><td>{T(t['tone'])}</td>"
+                         f"<td>{html.escape(t['desc'] or '')}</td></tr>" for t in p.sat.tx if t is not tx)
+        lines = [f"<span style='font-size:20px'><b>{p.sat.name}</b></span> · {p.mode['mode']} · "
+                 f"<span style='color:{STAR_COLORS[p.stars]}'><b>{T(core.STAR_TEXT[p.stars])}</b></span> · "
+                 f"{self.hhmm(p.aos, day=True)[:5]} · NORAD {p.sat.norad}",
+                 f"<span style='font-size:16px'><b>↓ {mhz(tx['dl'])}　↑ {mhz(tx['ul'])} MHz</b></span>"
+                 + (f"　{T('tono ')}<b>{T(tx['tone'])}</b>" if tx["tone"] else "")
+                 + (L("　transponder invertente", "　inverting transponder") if tx["invert"] else ""),
+                 f"<table cellpadding='3'>{times}</table>",
+                 f"{T('Durata')} {dur(p.los - p.aos)} · Doppler max ±{shift:.1f} kHz · "
+                 f"{L('al TCA satellite', 'satellite at TCA')} {L('al sole', 'sunlit') if p.sun else L('in ombra', 'in eclipse')}"]
+        if notes:
+            lines.append(f"<span style='color:{AMBER}'>{' · '.join(notes)}</span>")
+        if others:
+            lines.append(f"<b>{L('Altre frequenze', 'Other frequencies')}</b><table cellpadding='2'>{others}</table>")
+        self.info.setText("<br>".join(lines))
+        self.details.setWindowTitle(f"{p.sat.name} · {self.hhmm(p.aos, day=True)}")
         idx = range(0, len(p.t), 6)
         self.track.setRowCount(len(idx))
         mid = lambda pair: (pair[0] + pair[1]) / 2
@@ -982,8 +1009,13 @@ class Main(QMainWindow):
                 self.track.setItem(r, j, Cell(v, color=GREEN if p.ok[i] else MUTED))
         self.repaint_views()
 
+    def open_details(self, *_):
+        if self.selected:
+            self.details.show()
+            self.details.raise_()
+
     def repaint_views(self):
-        for w in (self.map, self.polar, self.pano):
+        for w in (self.map, self.polar, self.pano, self.details.polar):
             w.update()
 
     # --- orologio e avvisi
@@ -994,7 +1026,7 @@ class Main(QMainWindow):
         for i, p in enumerate(self.shown):
             it = self.tab_pass.item(i, 0)
             if it:
-                it.setText(T("terminato") if now > p.los else countdown(p.aos - now))
+                it.setText(countdown((p.t[p.windows[0][0]] if p.windows else p.aos) - now))
         if any(p.end <= now for p in self.shown):       # i passaggi finiti spariscono dall'elenco
             self.fill_passes()
             return
@@ -1094,6 +1126,7 @@ class Main(QMainWindow):
 
     def closeEvent(self, e):
         self.timer.stop()
+        self.details.close()
         self.tray.hide()
         if self.thread:
             self.thread.quit()

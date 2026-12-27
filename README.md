@@ -21,6 +21,7 @@ The Windows installer is not signed: SmartScreen may show a warning (*More info 
 - The ISS is always listed, whatever its activity or pass quality. For it the program also checks the receptions of the SatNOGS network, in every mode.
 - Downloads orbits from AMSAT, CelesTrak and SatNOGS and uses the most recent. The **TLE** menu refreshes them or imports a file.
 - Lists passes with AOS, TCA, LOS, azimuth, maximum elevation, duration, frequencies, tone and Doppler, with advance alerts.
+- The list shows only the essentials; click a pass to open a window with all its details.
 - Shows all frequencies of each satellite: downlink, uplink, tone, mode, baud rate.
 - Priority: ISS, SSB linear, digital, FM. Passes overlapping a more important one are shown in grey.
 - Prints the passes of the next days to PDF, choosing satellites, quality, hours and data to include.
