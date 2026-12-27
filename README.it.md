@@ -33,6 +33,7 @@ viene bloccato: aprire *Impostazioni di Sistema → Privacy e sicurezza* e scegl
   perché trasmettere in 144 MHz spesso disturba la ricezione in 435 MHz; si cambia nelle *Impostazioni*. Chi coincide con un passaggio più importante appare in grigio.
 - Stampa in PDF i passaggi dei giorni successivi (A4 orizzontale, da 1 a 10 giorni), scegliendo satelliti,
   tipi, qualità, fascia oraria e dati da stampare: frequenze, toni, Doppler, note.
+- Suoni: un segnale prima del passaggio, *SAT* in Morse quando il satellite diventa ricevibile, *PC* in Morse quando il PC è pronto. Si possono disattivare.
 - Accende un PC via rete (Wake-on-LAN): basta inserire il suo indirizzo MAC nelle *Impostazioni* e compare il pulsante.
   Con anche il suo indirizzo IP, il pulsante dice quando il PC è pronto per il desktop remoto (porta 3389).
 - Mostra la mappa mondiale e l'orizzonte a 360° con i monti e l'elevazione minima del satellite in ogni direzione.

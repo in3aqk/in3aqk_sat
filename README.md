@@ -31,6 +31,7 @@ go to *System Settings → Privacy & Security* and choose *Open Anyway*.
 - Priority: ISS, then the preferred link direction, then SSB linear, digital, FM. By default satellites with UHF uplink and VHF downlink (U/v) come first,
   because transmitting on 144 MHz often disturbs reception on 435 MHz; change it in *Settings*. Passes overlapping a more important one are shown in grey.
 - Prints the passes of the next days to PDF, choosing satellites, quality, hours and data to include.
+- Sounds: a chime before a pass, *SAT* in Morse when the satellite becomes workable, *PC* in Morse when the PC is ready. They can be turned off.
 - Turns on a PC over the network (Wake-on-LAN): enter its MAC address in *Settings* and a button appears.
   With its IP address too, the button tells when the PC is ready for remote desktop (port 3389).
 - World map and 360° horizon with the mountains and the minimum satellite elevation in each direction.

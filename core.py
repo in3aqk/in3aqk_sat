@@ -77,7 +77,7 @@ DEFAULTS = {
     "blocked_el": 45.0,         # sotto questa quota i settori "non ricevo" sono chiusi
     "hours": 48, "days": 3,
     "min_heard": 10,            # ascolti confermati nel periodo per considerare attivo un satellite
-    "lead_min": 10, "alert_stars": 2, "utc": False,
+    "lead_min": 10, "alert_stars": 2, "sounds": True, "utc": False,
     "tle_url": "",              # fonte TLE aggiuntiva, facoltativa
     "wol_name": "", "wol_mac": "", "wol_addr": "", "wol_host": "",   # PC da accendere via rete
 }

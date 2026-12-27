@@ -2,6 +2,9 @@
 import html
 import json
 import math
+import os
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -61,6 +64,28 @@ def countdown(s):
 
 
 # ------------------------------------------------------------------ lavoro in background
+def play(name):
+    """Suona data/<name>.wav senza bloccare, con quello che offre il sistema; altrimenti il beep."""
+    path = str(core.DATA / f"{name}.wav")
+    try:
+        if sys.platform == "win32":
+            import winsound
+            winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+            return
+        tool = next((t for t in ("afplay", "pw-play", "paplay", "aplay") if shutil.which(t)), None)
+        if tool:
+            env = dict(os.environ)      # il pacchetto Linux cambia le librerie: ai programmi esterni servono le originali
+            if "LD_LIBRARY_PATH_ORIG" in env:
+                env["LD_LIBRARY_PATH"] = env["LD_LIBRARY_PATH_ORIG"]
+            elif getattr(sys, "frozen", False):
+                env.pop("LD_LIBRARY_PATH", None)
+            subprocess.Popen([tool, path], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+    except (OSError, RuntimeError):
+        pass
+    QApplication.beep()
+
+
 class Worker(QObject):
     done = Signal(object)
     failed = Signal(str)
@@ -473,10 +498,19 @@ class Settings(QDialog):
         self.stars = QComboBox()
         self.stars.addItems([T(x) for x in core.STAR_TEXT[1:]])
         self.stars.setCurrentIndex(cfg["alert_stars"] - 1)
+        self.sounds = QCheckBox(T("attivi"))
+        self.sounds.setChecked(cfg["sounds"])
+        sound = QHBoxLayout()
+        sound.addWidget(self.sounds, 1)
+        for name, text in (("soon", T("Preavviso")), ("sat", T("Satellite")), ("pc", "PC")):
+            b = QPushButton("▶ " + text)
+            b.setAutoDefault(False)
+            b.clicked.connect(lambda _=False, n=name: play(n))
+            sound.addWidget(b)
         self.url = QLineEdit(cfg["tle_url"])
         self.url.setPlaceholderText(T("https://… (facoltativo)"))
         for n, w in ((T("Orizzonte temporale"), self.hours), (T("Attività AMSAT ultimi"), self.days),
-                     (T("Attivo da almeno"), self.heard), (T("Verso preferito"), self.link), (T("Avviso"), self.lead), (T("Avvisa da qualità"), self.stars), (T("Fonte TLE aggiuntiva"), self.url)):
+                     (T("Attivo da almeno"), self.heard), (T("Verso preferito"), self.link), (T("Avviso"), self.lead), (T("Avvisa da qualità"), self.stars), (T("Suoni"), sound), (T("Fonte TLE aggiuntiva"), self.url)):
             f.addRow(n, w)
         right.addWidget(g)
         right.addStretch()
@@ -577,7 +611,7 @@ class Settings(QDialog):
             rotor=self.rotor.currentData(), tilt=self.tilt.value(), el_max=self.elmax.value(), fixed_az=self.faz.value(),
             sectors={n: c.currentData() for n, c in self.sec.items()}, open_bonus=self.bonus.value(),
             blocked_el=self.block.value(), link=self.link.currentData(), hours=self.hours.value(), days=self.days.value(),
-            lead_min=self.lead.value(), min_heard=self.heard.value(), alert_stars=self.stars.currentIndex() + 1, tle_url=self.url.text().strip(),
+            lead_min=self.lead.value(), min_heard=self.heard.value(), alert_stars=self.stars.currentIndex() + 1, sounds=self.sounds.isChecked(), tle_url=self.url.text().strip(),
             wol_name=self.wname.text().strip(), wol_mac=self.wmac.text().strip(), wol_addr=self.waddr.text().strip(),
             wol_host=self.whost.text().strip())
         self.accept()
@@ -1014,6 +1048,11 @@ class Main(QMainWindow):
         self.statusBar().showMessage(L(f"Comando di accensione inviato a {name}: dovrebbe avviarsi entro un minuto",
                                        f"Wake command sent to {name}: it should start within a minute"))
 
+    def notify(self, sound, title, text):
+        if self.cfg["sounds"]:
+            play(sound)
+        self.tray.showMessage(title, text)
+
     def pc_label(self):
         """Il pulsante mostra lo stato: spento, in avvio, pronto per il desktop remoto."""
         name = self.cfg["wol_name"] or "PC"
@@ -1062,8 +1101,7 @@ class Main(QMainWindow):
             text = L("Pronto per il desktop remoto", "Ready for remote desktop")
             took = f" ({time.time() - self.pc_since:.0f} s)" if self.pc_since else ""
             self.statusBar().showMessage(f"{name}: {text}{took}")
-            QApplication.beep()
-            self.tray.showMessage(name, text)
+            self.notify("pc", name, text)
         if ok:
             self.pc_since = 0
         self.pc_ready, self.pc_off = ok, not ok
@@ -1212,12 +1250,17 @@ class Main(QMainWindow):
             left, key = p.t[a] - now, (p.sat.norad, round(p.tca / 600))
             if 0 < left <= self.cfg["lead_min"] * 60 and key not in self.alerted:
                 self.alerted |= {key, (key[0], key[1] - 1), (key[0], key[1] + 1)}
-                QApplication.beep()
-                self.tray.showMessage(
-                    f"{p.sat.name} {p.mode['mode']} {L('fra', 'in')} {countdown(left)}",
+                self.notify(
+                    "soon", f"{p.sat.name} {p.mode['mode']} {L('fra', 'in')} {countdown(left)}",
                     L(f"Dalle {self.hhmm(p.t[a])}, punta a {p.az[a]:.0f}°, el max {p.el[p.imax]:.0f}°\n",
                       f"From {self.hhmm(p.t[a])}, point to {p.az[a]:.0f}°, max el {p.el[p.imax]:.0f}°\n") +
                     f"↓ {mhz(p.mode['tx']['dl'])}  ↑ {mhz(p.mode['tx']['ul'])}")
+            if -60 < left <= 0 and key + ("start",) not in self.alerted:      # adesso e' ricevibile
+                self.alerted |= {(key[0], key[1] + d, "start") for d in (-1, 0, 1)}
+                self.notify("sat", f"{p.sat.name} {p.mode['mode']} · " + L("ricevibile ora", "workable now"),
+                            L(f"Punta a {p.az[a]:.0f}°, per {p.usable_s / 60:.0f} min\n",
+                              f"Point to {p.az[a]:.0f}°, for {p.usable_s / 60:.0f} min\n") +
+                            f"↓ {mhz(p.mode['tx']['dl'])}  ↑ {mhz(p.mode['tx']['ul'])}")
         if int(now) % 5 == 0:
             self.repaint_views()
         if now - self.last_load > 1800 and not self.thread and self.last_load:

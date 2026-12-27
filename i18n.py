@@ -43,6 +43,7 @@ EN = {
     "verso non preferito: un livello di qualità in meno": "non-preferred link: quality lowered by one level",
     "pronto": "ready", "in avvio": "starting", "Desktop remoto raggiungibile": "Remote desktop reachable",
     "IP desktop remoto": "Remote desktop IP", "per sapere quando è pronto, es. 192.168.1.2": "to know when it is ready, e.g. 192.168.1.2",
+    "Suoni": "Sounds", "attivi": "on", "Preavviso": "Early warning",
     "Accendi": "Turn on", "Accensione PC via rete (Wake-on-LAN)": "Turn on a PC over the network (Wake-on-LAN)",
     "nome": "name", "facoltativo, es. 192.168.1.255": "optional, e.g. 192.168.1.255", "Indirizzo di rete": "Network address",
     "Indirizzo MAC non valido: servono 12 cifre esadecimali, per esempio 01:23:45:67:89:AB":
