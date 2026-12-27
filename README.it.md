@@ -34,6 +34,7 @@ viene bloccato: aprire *Impostazioni di Sistema → Privacy e sicurezza* e scegl
 - Stampa in PDF i passaggi dei giorni successivi (A4 orizzontale, da 1 a 10 giorni), scegliendo satelliti,
   tipi, qualità, fascia oraria e dati da stampare: frequenze, toni, Doppler, note.
 - Accende un PC via rete (Wake-on-LAN): basta inserire il suo indirizzo MAC nelle *Impostazioni* e compare il pulsante.
+  Con anche il suo indirizzo IP, il pulsante dice quando il PC è pronto per il desktop remoto (porta 3389).
 - Mostra la mappa mondiale e l'orizzonte a 360° con i monti e l'elevazione minima del satellite in ogni direzione.
 
 ## Come decide se un passaggio è ricevibile

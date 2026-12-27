@@ -3,6 +3,7 @@ import html
 import json
 import math
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 
@@ -424,7 +425,9 @@ class Settings(QDialog):
         left.addWidget(g)
         g = QGroupBox(T("Accensione PC via rete (Wake-on-LAN)"))
         f = QFormLayout(g)
-        self.wname, self.wmac, self.waddr = (QLineEdit(cfg[k]) for k in ("wol_name", "wol_mac", "wol_addr"))
+        self.wname, self.wmac, self.waddr, self.whost = (
+            QLineEdit(cfg[k]) for k in ("wol_name", "wol_mac", "wol_addr", "wol_host"))
+        self.whost.setPlaceholderText(T("per sapere quando è pronto, es. 192.168.1.2"))
         self.wname.setPlaceholderText(T("nome"))
         self.wmac.setPlaceholderText("MAC 01:23:45:67:89:AB")
         self.waddr.setPlaceholderText(T("facoltativo, es. 192.168.1.255"))
@@ -433,6 +436,7 @@ class Settings(QDialog):
         row.addWidget(self.wmac, 2)
         f.addRow("PC", row)
         f.addRow(T("Indirizzo di rete"), self.waddr)
+        f.addRow(T("IP desktop remoto"), self.whost)
         left.addWidget(g)
         left.addStretch()
         g = QGroupBox(T("Direzioni (auto = dai monti)"))
@@ -558,6 +562,8 @@ class Settings(QDialog):
                 core.parse_mac(self.wmac.text())
             if self.waddr.text().strip():
                 core.parse_addr(self.waddr.text())
+            if self.whost.text().strip():
+                core.parse_addr(self.whost.text(), 3389)
         except ValueError as e:
             QMessageBox.warning(self, "Wake-on-LAN", str(e))
             return
@@ -572,7 +578,8 @@ class Settings(QDialog):
             sectors={n: c.currentData() for n, c in self.sec.items()}, open_bonus=self.bonus.value(),
             blocked_el=self.block.value(), link=self.link.currentData(), hours=self.hours.value(), days=self.days.value(),
             lead_min=self.lead.value(), min_heard=self.heard.value(), alert_stars=self.stars.currentIndex() + 1, tle_url=self.url.text().strip(),
-            wol_name=self.wname.text().strip(), wol_mac=self.wmac.text().strip(), wol_addr=self.waddr.text().strip())
+            wol_name=self.wname.text().strip(), wol_mac=self.wmac.text().strip(), wol_addr=self.waddr.text().strip(),
+            wol_host=self.whost.text().strip())
         self.accept()
 
 
@@ -739,6 +746,7 @@ class Details(QDialog):
 
 
 class Main(QMainWindow):
+    pc_checked = Signal(str, bool)
     def __init__(self, autoload=True):
         super().__init__()
         self.cfg = core.load_config()
@@ -775,6 +783,8 @@ class Main(QMainWindow):
         about.clicked.connect(self.about)
         self.power = QPushButton()
         self.power.clicked.connect(self.wake_pc)
+        self.pc_ready, self.pc_off, self.pc_since, self.pc_next, self.pc_busy = False, False, 0, 0, False
+        self.pc_checked.connect(self.pc_result)
         for w in (self.clock, self.reload, self.tle, self.pdf, self.power, conf, about):
             top.addWidget(w)
 
@@ -875,7 +885,8 @@ class Main(QMainWindow):
         c = self.cfg
         self.setWindowTitle(f"{c['callsign']} · " + L("Passaggi satelliti", "Satellite passes"))
         self.power.setVisible(bool(c["wol_mac"]))
-        self.power.setText(T("Accendi") + " " + (c["wol_name"] or "PC"))
+        self.pc_ready, self.pc_off, self.pc_next = False, False, 0
+        self.pc_label()
         self.title.setText(f"{c['callsign']}  ·  {c['locator']}  ·  {c['alt']:.0f} m")
 
     def map_sats(self):
@@ -998,8 +1009,65 @@ class Main(QMainWindow):
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, name, L(f"Comando di accensione non inviato: {e}", f"Wake command not sent: {e}"))
             return
-        self.statusBar().showMessage(L(f"Comando di accensione inviato a {name}: dovrebbe avviarsi entro un minuto (non c'è conferma)",
-                                       f"Wake command sent to {name}: it should start within a minute (no confirmation is possible)"))
+        self.pc_since, self.pc_next = time.time(), 0
+        self.pc_label()
+        self.statusBar().showMessage(L(f"Comando di accensione inviato a {name}: dovrebbe avviarsi entro un minuto",
+                                       f"Wake command sent to {name}: it should start within a minute"))
+
+    def pc_label(self):
+        """Il pulsante mostra lo stato: spento, in avvio, pronto per il desktop remoto."""
+        name = self.cfg["wol_name"] or "PC"
+        if self.pc_ready:
+            text, color = "● " + name + " " + T("pronto"), GREEN
+        elif self.pc_since and self.cfg["wol_host"]:
+            text, color = f"{name}: " + T("in avvio") + f" {time.time() - self.pc_since:.0f} s", AMBER
+        else:
+            text, color = T("Accendi") + " " + name, None
+        self.power.setText(text)
+        self.power.setStyleSheet(f"color: {color};" if color else "")
+        self.power.setToolTip(T("Desktop remoto raggiungibile") if self.pc_ready else "")
+
+    def pc_poll(self, now):
+        """Prova la porta del desktop remoto in un thread: ogni 3 s durante l'avvio, poi ogni 20 s."""
+        host = self.cfg["wol_host"]
+        if not self.cfg["wol_mac"] or not host:
+            return
+        if self.pc_since and not self.pc_ready:
+            self.pc_label()
+            if now - self.pc_since > 900:
+                self.pc_since = 0
+                self.pc_label()
+                name = self.cfg["wol_name"] or "PC"
+                self.statusBar().showMessage(L(f"{name} non è pronto dopo 15 minuti: controlla Wake-on-LAN, IP e desktop remoto",
+                                               f"{name} is not ready after 15 minutes: check Wake-on-LAN, IP and remote desktop"))
+        if self.pc_busy or now < self.pc_next:
+            return
+        self.pc_busy = True
+
+        def check():
+            ok = core.remote_ready(host)
+            try:
+                self.pc_checked.emit(host, ok)
+            except RuntimeError:        # finestra gia' chiusa
+                pass
+        threading.Thread(target=check, daemon=True).start()
+
+    def pc_result(self, host, ok):
+        self.pc_busy = False
+        if host != self.cfg["wol_host"]:
+            return
+        self.pc_next = time.time() + (3 if self.pc_since and not ok else 20)
+        if ok and self.pc_off:          # era spento: acceso da qui o a mano
+            name = self.cfg["wol_name"] or "PC"
+            text = L("Pronto per il desktop remoto", "Ready for remote desktop")
+            took = f" ({time.time() - self.pc_since:.0f} s)" if self.pc_since else ""
+            self.statusBar().showMessage(f"{name}: {text}{took}")
+            QApplication.beep()
+            self.tray.showMessage(name, text)
+        if ok:
+            self.pc_since = 0
+        self.pc_ready, self.pc_off = ok, not ok
+        self.pc_label()
 
     def about(self):
         QMessageBox.about(self, T("Info"), (
@@ -1120,6 +1188,7 @@ class Main(QMainWindow):
     # --- orologio e avvisi
     def tick(self):
         now = time.time()
+        self.pc_poll(now)
         self.clock.setText(datetime.now().strftime(T("%H:%M:%S locale  ·  "))
                            + datetime.now(timezone.utc).strftime("%H:%M:%S UTC  "))
         for i, p in enumerate(self.shown):

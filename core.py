@@ -79,7 +79,7 @@ DEFAULTS = {
     "min_heard": 10,            # ascolti confermati nel periodo per considerare attivo un satellite
     "lead_min": 10, "alert_stars": 2, "utc": False,
     "tle_url": "",              # fonte TLE aggiuntiva, facoltativa
-    "wol_name": "", "wol_mac": "", "wol_addr": "",   # PC da accendere via rete; indirizzo facoltativo
+    "wol_name": "", "wol_mac": "", "wol_addr": "", "wol_host": "",   # PC da accendere via rete
 }
 
 
@@ -568,12 +568,21 @@ def parse_mac(text):
     return bytes.fromhex(h)
 
 
-def parse_addr(text):
+def parse_addr(text, port=9):
     """"host" oppure "host:porta"; la porta normale del Wake-on-LAN e' 9."""
     m = re.fullmatch(r"([\w.\-]+)(?::(\d{1,5}))?", text.strip())
-    if not m or not 0 < int(m[2] or 9) < 65536:
+    if not m or not 0 < int(m[2] or port) < 65536:
         raise ValueError(T("Indirizzo di rete non valido"))
-    return m[1], int(m[2] or 9)
+    return m[1], int(m[2] or port)
+
+
+def remote_ready(host):
+    """Il desktop remoto accetta connessioni: Windows e' avviato e pronto."""
+    try:
+        with socket.create_connection(parse_addr(host, 3389), 2):
+            return True
+    except (OSError, ValueError):
+        return False
 
 
 def wake(mac, addr=""):

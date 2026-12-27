@@ -32,6 +32,7 @@ go to *System Settings → Privacy & Security* and choose *Open Anyway*.
   because transmitting on 144 MHz often disturbs reception on 435 MHz; change it in *Settings*. Passes overlapping a more important one are shown in grey.
 - Prints the passes of the next days to PDF, choosing satellites, quality, hours and data to include.
 - Turns on a PC over the network (Wake-on-LAN): enter its MAC address in *Settings* and a button appears.
+  With its IP address too, the button tells when the PC is ready for remote desktop (port 3389).
 - World map and 360° horizon with the mountains and the minimum satellite elevation in each direction.
 
 ## How a pass is judged
