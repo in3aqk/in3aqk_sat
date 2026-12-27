@@ -7,7 +7,7 @@ con antenne direttive e rotore solo in azimut. Interfaccia in PySide6 (Qt 6).
 
 - **Windows**: `in3aqk_sat-…-windows-setup.exe` dalla pagina *Releases*
 - **Linux (Debian, Ubuntu, Mint)**: `sudo apt install ./in3aqk_sat-…-linux-amd64.deb`; per le altre distribuzioni c'è il `.tar.gz`
-- **macOS**: doppio clic su `avvia.command` (serve Python 3.11 o successivo)
+- **macOS**: doppio clic su `avvia.command` (serve Python 3.11 o successivo); per avere una vera app: `packaging/macos.sh`, poi copiare `dist/IN3AQK Sat.app` in Applicazioni
 
 L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteriori informazioni → Esegui comunque*).
 
