@@ -1,0 +1,5 @@
+PySide6-Essentials>=6.10
+sgp4>=2.24
+numpy>=2.0
+pillow>=11
+certifi

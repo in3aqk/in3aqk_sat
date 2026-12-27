@@ -1,0 +1,72 @@
+name: Installer
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Versione
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "VER=${GITHUB_REF_NAME#v}"; else echo "VER=0.0.$GITHUB_RUN_NUMBER"; fi >> "$GITHUB_ENV"
+      - name: Librerie Qt
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0
+      - run: pip install -r requirements.txt pyinstaller
+      - run: pyinstaller --noconfirm --windowed --name in3aqk_sat --add-data "data:data" --collect-data certifi app.py
+      - name: Installer Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVer=$env:VER" packaging\windows.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Prova di installazione Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $s = Get-Item dist\*-windows-setup.exe
+          $p = Start-Process $s.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/DIR=C:\prova' -Wait -PassThru
+          if ($p.ExitCode) { exit $p.ExitCode }
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $p = Start-Process C:\prova\in3aqk_sat.exe -ArgumentList '--selftest' -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'selftest bloccato' }
+          if ($p.ExitCode) { throw "selftest fallito: $($p.ExitCode)" }
+      - name: Pacchetto Linux e prova di installazione
+        if: runner.os == 'Linux'
+        run: |
+          packaging/linux-deb.sh "$VER"
+          tar -C dist -czf "dist/in3aqk_sat-$VER-linux-x86_64.tar.gz" in3aqk_sat
+          sudo apt-get install -y "./dist/in3aqk_sat-$VER-linux-amd64.deb"
+          QT_QPA_PLATFORM=offscreen timeout 90 in3aqk_sat --selftest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ runner.os }}
+          path: |
+            dist/*.exe
+            dist/*.deb
+            dist/*.tar.gz
+          if-no-files-found: error
+      - name: Pubblica nella release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes || true
+          shopt -s nullglob
+          gh release upload "$GITHUB_REF_NAME" dist/*.exe dist/*.deb dist/*.tar.gz --clobber

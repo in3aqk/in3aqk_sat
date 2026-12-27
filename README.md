@@ -1,0 +1,49 @@
+# in3aqk_sat
+
+Previsione dei passaggi dei satelliti radioamatoriali davvero attivi, calcolata per una stazione in valle
+con antenne direttive e rotore solo in azimut. Interfaccia in PySide6 (Qt 6).
+
+## Avvio
+
+- **Windows**: `in3aqk_sat-…-windows-setup.exe` dalla pagina *Releases*
+- **Linux (Debian, Ubuntu, Mint)**: `sudo apt install ./in3aqk_sat-…-linux-amd64.deb`; per le altre distribuzioni c'è il `.tar.gz`
+- **macOS**: doppio clic su `avvia.command` (serve Python 3.11 o successivo)
+
+L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteriori informazioni → Esegui comunque*).
+
+## Cosa fa
+
+- Legge da [status.amsat.org](https://status.amsat.org) i rapporti degli ultimi giorni e classifica i satelliti per attività.
+- Scarica le orbite da AMSAT, CelesTrak e SatNOGS e usa la più recente. Dal menu **TLE** si aggiornano o si importa un file.
+- Elenca i passaggi con AOS, TCA, LOS, azimut, elevazione massima, durata, frequenze, tono e Doppler, e avvisa in anticipo.
+- Per ogni satellite mostra tutte le frequenze: downlink, uplink, tono, modo, baud.
+- Priorità: ISS, lineari SSB, digitali, FM. Chi coincide con un passaggio più importante appare in grigio.
+- Mostra la mappa mondiale e l'orizzonte a 360° con i monti e l'elevazione minima del satellite in ogni direzione.
+
+## Come decide se un passaggio è ricevibile
+
+1. **Monti**: profilo calcolato dal modello del terreno fino a 80 km.
+2. **Esperienza**: per ogni direzione si sceglie *auto*, *ricevo* o *non ricevo* nelle impostazioni.
+3. **Antenna**: lobo stimato dal guadagno (Yagi 5 elementi VHF e 8 UHF), più l'effetto della distanza.
+
+| Qualità | Tempo utile |
+|---|---|
+| Ottimo | almeno 6 minuti, con buon segnale |
+| Buono | almeno 3 minuti |
+| Marginale | almeno 1 minuto |
+
+È una stima: non considera edifici, alberi, rumore locale né polarizzazione.
+
+## Creare gli installer
+
+`git tag v1.0.1 -m "v1.0.1" && git push --tags`: GitHub Actions costruisce, prova e pubblica i pacchetti nella release.
+
+## Licenza e crediti
+
+Autore: **IN3AQK**. Software open source con [licenza MIT](LICENSE): si può usare, modificare e ridistribuire
+liberamente, mantenendo la nota di copyright. L'interfaccia usa Qt / PySide6 (LGPL v3).
+
+## Dati
+
+Stato satelliti: AMSAT, https://status.amsat.org (CC BY 4.0). Orbite: AMSAT, CelesTrak, SatNOGS.
+Frequenze: SatNOGS DB (CC BY-SA 4.0). Terreno: Terrain Tiles su AWS. Mappa: Natural Earth.
