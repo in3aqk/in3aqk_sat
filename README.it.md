@@ -17,7 +17,8 @@ L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteri
 ## Cosa fa
 
 - Legge da [status.amsat.org](https://status.amsat.org) i rapporti degli ultimi giorni e segue solo i satelliti
-  sentiti abbastanza spesso (di base 10 ascolti), più la ISS.
+  sentiti abbastanza spesso (di base 10 ascolti in 3 giorni). Esclude quelli spenti o con sola telemetria.
+- Per la ISS controlla anche le ricezioni della rete SatNOGS, in tutti i modi.
 - Scarica le orbite da AMSAT, CelesTrak e SatNOGS e usa la più recente. Dal menu **TLE** si aggiornano o si importa un file.
 - Elenca i passaggi con AOS, TCA, LOS, azimut, elevazione massima, durata, frequenze, tono e Doppler, e avvisa in anticipo.
 - Per ogni satellite mostra tutte le frequenze: downlink, uplink, tono, modo, baud.

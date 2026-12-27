@@ -93,7 +93,10 @@ EN = {
     "Solo ascolto (uplink fuori banda)": "Receive only (uplink out of band)",
     "Ricezione e trasmissione": "Receive and transmit", "Solo ricezione": "Receive only",
     "Ascolto fuori banda antenne": "Listening outside antenna bands",
-    "non sentita di recente": "not heard recently", "equipaggio ↓ 145.800": "crew ↓ 145.800",
+    "Mostra anche i non attivi": "Show inactive too",
+    "Aggiunge i satelliti non sentiti o con sola telemetria nel periodo":
+        "Adds satellites not heard, or with telemetry only, in the period",
+    "equipaggio ↓ 145.800": "crew ↓ 145.800",
     "equipaggio 145.800": "crew 145.800", "tono ": "tone ", "in ombra: AO-7 spento": "in eclipse: AO-7 off",
     "in ombra: spento": "in eclipse: off", "con interruzione": "with a gap", "coincide con ": "overlaps ",
     "nessuno": "none", "Nessun passaggio con questi filtri": "No passes with these filters",

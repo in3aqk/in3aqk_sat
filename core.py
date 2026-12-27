@@ -10,7 +10,7 @@ import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import certifi
@@ -50,6 +50,8 @@ URL_GP_AMSAT = "https://newark192.amsat.org/gpdata/current/daily-bulletin.json"
 URL_GP_CELESTRAK = "https://celestrak.org/NORAD/elements/gp.php?GROUP=amateur&FORMAT=json"
 URL_GP_ONE = "https://celestrak.org/NORAD/elements/gp.php?CATNR={}&FORMAT=json"
 URL_TLE_SATNOGS = "https://db.satnogs.org/api/tle/?format=json"
+URL_OBS = ("https://network.satnogs.org/api/observations/?format=json&status=good&norad_cat_id={}"
+           "&start={:%Y-%m-%dT%H:%M:%SZ}&end={:%Y-%m-%dT%H:%M:%SZ}")
 URL_TX = "https://db.satnogs.org/api/transmitters/?format=json&status=active"
 URL_DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{}/{}/{}.png"
 
@@ -131,14 +133,20 @@ def cached_json(name, url, max_age, warnings, force=False, min_age=300):
 
 
 # ---------------------------------------------------------------- satelliti
-@dataclass
+@dataclass(eq=False)
 class Sat:
     norad: int
     name: str
     rec: Satrec = None
     epoch: float = 0.0
     modes: list = field(default_factory=list)   # dict: mode, heard, tlm, nothing, last, score
-    tx: list = field(default_factory=list)      # frequenze utilizzabili in V/U
+    tx: list = field(default_factory=list)      # frequenze del satellite
+    unknown: bool = False                       # attivita' non verificabile
+
+    @property
+    def heard(self):
+        """Ascolti confermati nei modi usabili; la sola telemetria non conta."""
+        return sum(m["heard"] + m["signals"] for m in self.modes if m["usable"])
 
     @property
     def score(self):
@@ -313,6 +321,43 @@ def tx_for_mode(mode, txs):
     return best
 
 
+def iss_mode(tx):
+    """Modo AMSAT corrispondente a una frequenza della ISS; None per telemetria e servizi."""
+    d, m, mhz = (tx["desc"] or "").upper(), tx["mode"].upper(), tx["dl"][0] / 1e6
+    if "SSTV" in m or "SSTV" in d:
+        return "SSTV"
+    if "APRS" in d:
+        return "VHF Digi" if mhz < 200 else "UHF Digi"
+    if m.startswith("FM"):
+        return "FM" if "REPEATER" in d else "Crew" if "CREW" in d else None
+    return None
+
+
+def add_iss_signals(sat, days, warnings, force):
+    """Affianca ad AMSAT le ricezioni SatNOGS: la ISS puo' essere attiva su un modo che nessuno ha segnalato."""
+    now = datetime.now(timezone.utc)
+    rows = cached_json(f"iss_satnogs_{days}.json", URL_OBS.format(ISS, now - timedelta(days=days), now), 1800,
+                       warnings, force)
+    if rows is None:
+        sat.unknown = True          # senza la seconda fonte non si puo' dire che sia spenta
+        return
+    count = {}
+    for r in rows:
+        if r.get("norad_cat_id") == ISS and iso(r["start"]) > time.time() - days * 86400:
+            count[r["transmitter_description"]] = count.get(r["transmitter_description"], 0) + 1
+    for tx in sorted(sat.tx, key=lambda t: -count.get(t["desc"], 0)):
+        n, name = count.get(tx["desc"], 0), iss_mode(tx)
+        if not n or not name or band(tx["dl"][0]) not in ("V", "U"):
+            continue
+        mode = next((m for m in sat.modes if m["mode"] == name), None)
+        if mode is None:
+            mode = {"heard": 0, "tlm": 0, "nothing": 0, "last": "", "mode": name, "prio": 0, "score": 0, "signals": 0}
+            sat.modes.append(mode)
+        if not mode["signals"]:
+            mode.update(tx=tx, usable=True)       # la frequenza piu' ricevuta per questo modo
+        mode["signals"] += n
+
+
 def load_satellites(cfg, warnings, force=False):
     hours = int(cfg["days"]) * 24
     summary = cached_json(f"amsat_summary_{hours}.json", URL_SUMMARY.format(hours), 900, warnings, force)
@@ -350,12 +395,16 @@ def load_satellites(cfg, warnings, force=False):
         tx = tx_for_mode(mode, [t for t in sat.tx if band(t["dl"][0]) in ("V", "U")])
         total = a["heard"] + a["tlm"] + a["nothing"]
         positive = a["heard"] + 0.4 * a["tlm"]
-        a.update(mode=mode, prio=mode_priority(nid, mode), tx=tx, usable=bool(tx and sat.rec),
+        a.update(mode=mode, signals=0, prio=mode_priority(nid, mode), tx=tx, usable=bool(tx and sat.rec),
                  score=round(positive * (a["heard"] + a["tlm"]) / total, 1) if total else 0)
         sat.modes.append(a)
     for s in sats.values():
-        s.modes.sort(key=lambda a: (not a["usable"], a["score"] <= 0, a["prio"], -a["score"],
-                                    -a["nothing"]))
+        if s.norad == ISS:
+            add_iss_signals(s, int(cfg["days"]), warnings, force)
+        # modo principale: per priorita', ma solo tra quelli sentiti davvero e non per un caso isolato
+        top = max((m["heard"] + m["signals"] for m in s.modes if m["usable"]), default=0)
+        s.modes.sort(key=lambda a: (not a["usable"], a["heard"] + a["signals"] < max(1, top * .2), a["prio"],
+                                    -a["heard"] - a["signals"], -a["nothing"]))
     return sorted(sats.values(), key=lambda s: -max(m["score"] for m in s.modes)), unmatched
 
 
@@ -500,7 +549,7 @@ def signal(cfg, bnd, el, rng):
     return cfg[key] - DEFAULTS[key] - np.minimum(12 * ((el - cfg["tilt"]) / bw) ** 2, 20) + 20 * np.log10(2000 / rng)
 
 
-@dataclass
+@dataclass(eq=False)
 class Pass:
     sat: Sat
     t: np.ndarray
@@ -534,14 +583,19 @@ class Pass:
         return [w for w in out if w[1] - w[0] >= 3]
 
     @property
+    def end(self):
+        """Fine dell'interesse: ultimo istante utile, o LOS se non ce n'e'."""
+        return float(self.t[self.windows[-1][1]]) if self.windows else self.los
+
+    @property
     def prio(self):
         return self.mode["prio"]
 
 
 def active(cfg, sats):
-    """Satelliti da seguire: sentiti abbastanza volte nel periodo, piu' la ISS sempre."""
+    """Satelliti da seguire: sentiti abbastanza nel periodo; per la ISS basta una conferma in un modo qualsiasi."""
     return [s for s in sats if s.rec is not None and s.modes[0]["usable"]
-            and (s.norad == ISS or s.modes[0]["heard"] >= max(cfg["min_heard"], 1))]
+            and (s.unknown or s.heard >= (1 if s.norad == ISS else max(cfg["min_heard"], 1)))]
 
 
 def find_passes(cfg, sats, terrain, start, hours):
@@ -551,7 +605,7 @@ def find_passes(cfg, sats, terrain, start, hours):
     grid = np.arange(start - 1800, start + hours * 3600, 30.0)
     out = []
     for sat in sats:
-        if sat.rec is None or not sat.modes[0]["usable"] or (sat.score <= 0 and sat.norad != ISS):
+        if sat.rec is None or not sat.modes[0]["usable"]:
             continue
         mode = sat.modes[0]
         bnd = band(mode["tx"]["dl"][0])
@@ -593,3 +647,13 @@ C_KMS = 299792.458
 def doppler(hz, rate, uplink=False):
     """Frequenza da impostare in stazione."""
     return hz * (1 + rate / C_KMS) if uplink else hz * (1 - rate / C_KMS)
+
+
+def iss_note(mode):
+    """Da dove viene la conferma di attivita' della ISS."""
+    if mode["heard"]:
+        return ""
+    if mode["signals"]:
+        n = mode["signals"]
+        return L(f"SatNOGS: {n} ricezioni, AMSAT: non sentita", f"SatNOGS: {n} receptions, AMSAT: not heard")
+    return L("attività non verificata", "activity not verified")

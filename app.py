@@ -693,7 +693,7 @@ class Main(QMainWindow):
         pl = QVBoxLayout(pw)
         pl.addLayout(filt)
         pl.addWidget(self.tab_pass)
-        self.tab_act = table(["Satellite", T("Modo"), T("Priorità"), T("Punteggio"), T("Sentito"), T("Solo telemetria"),
+        self.tab_act = table(["Satellite", T("Modo"), T("Priorità"), T("Punteggio"), T("Sentito"), "SatNOGS", T("Solo telemetria"),
                               T("Non sentito"), T("Ultimo ascolto"), "Downlink", "Uplink", T("Tono"), T("Età TLE"), T("Con le tue antenne")])
         tabs = QTabWidget()
         tabs.addTab(pw, T("Prossimi passaggi"))
@@ -708,6 +708,11 @@ class Main(QMainWindow):
         fl.addWidget(self.search)
         fl.addWidget(self.tab_freq)
         tabs.addTab(fw, T("Frequenze"))
+
+        self.everything = QCheckBox(T("Mostra anche i non attivi"))
+        self.everything.setToolTip(T("Aggiunge i satelliti non sentiti o con sola telemetria nel periodo"))
+        self.everything.toggled.connect(lambda: (self.fill_activity(), self.fill_freq()))
+        tabs.setCornerWidget(self.everything)
 
         self.map, self.polar, self.pano = WorldMap(self), Polar(self), Panorama(self)
         self.info = QLabel(T("Seleziona un passaggio"))
@@ -828,7 +833,8 @@ class Main(QMainWindow):
     def fill_activity(self):
         t = self.tab_act
         t.setSortingEnabled(False)
-        rows = [(s, m) for s in self.sats for m in s.modes]
+        rows = [(s, m) for s in self.sats for m in s.modes
+                if self.everything.isChecked() or m["heard"] + m["signals"]]
         rows.sort(key=lambda r: -r[1]["score"])
         t.setRowCount(len(rows))
         for i, (s, m) in enumerate(rows):
@@ -845,7 +851,7 @@ class Main(QMainWindow):
             age = (time.time() - s.epoch) / 86400 if s.rec else 1e9
             cells = [Cell(s.name), Cell(m["mode"]), Cell(T(core.PRIORITY[m["prio"]]), m["prio"]),
                      Cell(f"{m['score']:.1f}", m["score"], GREEN if m["score"] >= 10 else None),
-                     Cell(str(m["heard"]), m["heard"]), Cell(str(m["tlm"]), m["tlm"]),
+                     Cell(str(m["heard"]), m["heard"]), Cell(str(m["signals"] or "—"), m["signals"]), Cell(str(m["tlm"]), m["tlm"]),
                      Cell(str(m["nothing"]), m["nothing"]),
                      Cell(self.hhmm(last, day=True) if last else "—", last),
                      Cell(mhz(tx["dl"]) if tx else "—"), Cell(mhz(tx["ul"]) if tx else "—"),
@@ -859,7 +865,7 @@ class Main(QMainWindow):
     def fill_freq(self):
         t = self.tab_freq
         t.setSortingEnabled(False)
-        rows = [(s, x) for s in self.sats for x in s.tx]
+        rows = [(s, x) for s in self.sats for x in s.tx if self.everything.isChecked() or s.heard or s.unknown]
         rows.sort(key=lambda r: (r[0].modes[0]["prio"], r[0].name, r[1]["ul"] is None, r[1]["dl"][0]))
         t.setRowCount(len(rows))
         for i, (s, x) in enumerate(rows):
@@ -896,7 +902,7 @@ class Main(QMainWindow):
 
     def fill_passes(self):
         now, q, k = time.time(), self.quality.currentIndex(), self.kind.currentIndex()
-        rows = [p for p in self.passes if p.los > now and p.stars >= q and (k == 0 or p.prio == k - 1)]
+        rows = [p for p in self.passes if p.end > now and p.stars >= q and (k == 0 or p.prio == k - 1)]
         if self.order.currentIndex() == 1:
             rows.sort(key=lambda p: (p.prio, p.aos))
         old = self.selected and (self.selected.sat.norad, self.selected.tca)
@@ -906,8 +912,8 @@ class Main(QMainWindow):
         t.setRowCount(len(rows))
         for i, p in enumerate(rows):
             tx, w, notes = p.mode["tx"], p.windows, []
-            if p.sat.norad == core.ISS and p.mode["score"] <= 0:
-                notes.append(T("non sentita di recente"))
+            if p.sat.norad == core.ISS and core.iss_note(p.mode):
+                notes.append(core.iss_note(p.mode))
             if p.sat.norad == core.ISS:
                 notes.append(T("equipaggio ↓ 145.800"))
             if p.beaten_by:
@@ -989,6 +995,9 @@ class Main(QMainWindow):
             it = self.tab_pass.item(i, 0)
             if it:
                 it.setText(T("terminato") if now > p.los else countdown(p.aos - now))
+        if any(p.end <= now for p in self.shown):       # i passaggi finiti spariscono dall'elenco
+            self.fill_passes()
+            return
         good = [p for p in self.passes if p.stars >= self.cfg["alert_stars"] and p.windows and not p.beaten_by]
         nxt = next((p for p in sorted(good, key=lambda p: p.t[p.windows[0][0]])
                     if p.t[p.windows[-1][1]] > now), None)
@@ -1039,7 +1048,7 @@ class Main(QMainWindow):
 
     def print_pdf(self):
         d = PrintDialog([s for s in self.sats if s.rec is not None and s.modes[0]["usable"]
-                         and (s.score > 0 or s.norad == core.ISS)], self.map_sats(), self.cfg.get("pdf"), self)
+                         and (self.everything.isChecked() or s.heard or s.unknown)], self.map_sats(), self.cfg.get("pdf"), self)
         if not d.exec():
             return
         c = self.cfg["pdf"] = d.choices()
@@ -1107,7 +1116,8 @@ def selftest(app):
     with tempfile.TemporaryDirectory() as tmp:
         iss = core.Sat(core.ISS, "ISS", rec)
         tx = {"dl": (437800000, 437800000), "ul": None, "tone": "", "invert": False, "baud": 0, "mode": "FM", "desc": ""}
-        iss.modes = [{"mode": "FM", "tx": tx, "usable": True, "score": 1, "prio": 0}]
+        iss.modes = [{"mode": "FM", "tx": tx, "usable": True, "score": 1, "prio": 0,
+                      "heard": 1, "signals": 0, "tlm": 0, "nothing": 0, "last": ""}]
         iss.tx = [tx]
         pdf = core.Path(tmp) / "prova.pdf"
         report.write_pdf(pdf, win.cfg, [iss], np.zeros(180), min_stars=0)

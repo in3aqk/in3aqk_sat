@@ -1,4 +1,5 @@
 """Stampa in PDF dei passaggi dei giorni successivi (A4 orizzontale, una sezione per giorno)."""
+import time
 from datetime import datetime, timedelta, timezone
 
 from PySide6.QtCore import QMarginsF, QRectF, Qt
@@ -129,8 +130,8 @@ def pass_row(p, parts, hm):
     tx, w, notes = p.mode["tx"], p.windows, []
     if p.sat.norad == core.ISS:
         notes.append(T("equipaggio 145.800"))
-        if p.mode["score"] <= 0:
-            notes.append(T("non sentita di recente"))
+        if core.iss_note(p.mode):
+            notes.append(core.iss_note(p.mode))
     if p.sat.norad == 7530 and not p.sun:
         notes.append(T("in ombra: spento"))
     if len(w) > 1:
@@ -177,6 +178,7 @@ def write_pdf(path, cfg, sats, terrain, first_offset=1, days=3, min_stars=2, cla
     starts = day_starts(first_offset, days, utc)
     passes = core.find_passes(cfg, sats, terrain, starts[0], (starts[-1] - starts[0]) / 3600 + 1)
     passes = [p for p in passes if starts[0] <= p.aos < starts[-1] and p.stars >= min_stars and in_hours(p)
+              and p.end > time.time()          # mai stampare passaggi gia' finiti
               and (clashes or not p.beaten_by)]
     pr = Printer(path, cfg)
     pr.line(f"{cfg['callsign']} · " + L("passaggi satelliti", "satellite passes"), 13, True, 34)
