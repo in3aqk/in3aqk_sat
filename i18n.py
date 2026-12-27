@@ -36,6 +36,7 @@ EN = {
     "Marrone: monti · linea rossa: elevazione minima · verde: utile nel lobo · arancione: fuori lobo":
         "Brown: mountains · red line: minimum elevation · green: usable in beam · amber: off beam",
     "fuori lobo": "off beam",
+    "Nomi dei monti": "Peak names", "Italiani, se esistono": "Italian, where available", "Locali": "Local",
     "Passa il mouse per leggere i valori in ogni direzione": "Move the mouse to read the values in each direction",
     "Uplink UHF, downlink VHF": "Uplink UHF, downlink VHF", "Uplink VHF, downlink UHF": "Uplink VHF, downlink UHF",
     # impostazioni
@@ -69,6 +70,7 @@ EN = {
     " minuti prima": " minutes before", "Orizzonte temporale": "Prediction span",
     "Attività AMSAT ultimi": "AMSAT activity, last", " ascolti": " reports heard", "Attivo da almeno": "Active from at least", "Più attivi": "Most active",
     "Avviso": "Alert", "Avvisa da qualità": "Alert from quality",
+    "TLE all'avvio": "TLE at startup", "scarica sempre": "always download",
     "Fonte TLE aggiuntiva": "Extra TLE source", "https://… (facoltativo)": "https://… (optional)",
     "Salva": "Save", "Annulla": "Cancel",
     "L'indirizzo deve iniziare con http:// o https://": "The address must start with http:// or https://",

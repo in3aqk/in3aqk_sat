@@ -64,6 +64,7 @@ AUTO, YES, NO = "auto", "ricevo", "non ricevo"
 
 DEFAULTS = {
     "lang": "en",
+    "peak_names": "it",         # nomi dei monti: it = italiani se esistono, local = quelli del posto
     "callsign": "IN3AQK",
     "locator": "JN56OO",
     "lat": 46.5848, "lon": 11.2027, "alt": 283.0,
@@ -81,6 +82,7 @@ DEFAULTS = {
     "hours": 48, "days": 3,
     "min_heard": 10,            # ascolti confermati nel periodo per considerare attivo un satellite
     "lead_min": 10, "alert_stars": 2, "sounds": True, "utc": False,
+    "tle_start": True,          # scarica TLE nuovi a ogni avvio, senza aspettare che la copia scada
     "tle_url": "",              # fonte TLE aggiuntiva, facoltativa
     "wol_name": "", "wol_mac": "", "wol_addr": "", "wol_host": "",   # PC da accendere via rete
 }
@@ -574,7 +576,7 @@ def visible_peaks(cfg, terrain, rows):
     az = np.degrees(np.arctan2(de, dn)) % 360
     el = np.degrees(np.arctan2(a[:, 2] - cfg["alt"] - cfg["ant_height"] - d ** 2 / (2 * 6371e3 * 4 / 3), d))
     ter = np.interp(az, np.arange(0, 362, 2), np.append(terrain, terrain[0]))
-    out = [(float(az[i]), float(el[i]), float(a[i, 2]), float(d[i]) / 1000, L(rows[i][3], rows[i][4]))
+    out = [(float(az[i]), float(el[i]), float(a[i, 2]), float(d[i]) / 1000, rows[i][3 if cfg["peak_names"] == "it" else 4])
            for i in np.flatnonzero((el >= ter - 0.3) & (el > 1) & (d > 300))]
     return sorted(out, key=lambda x: -x[2])
 

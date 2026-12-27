@@ -25,7 +25,7 @@ viene bloccato: aprire *Impostazioni di Sistema → Privacy e sicurezza* e scegl
 - Legge da [status.amsat.org](https://status.amsat.org) i rapporti degli ultimi giorni e segue solo i satelliti
   sentiti abbastanza spesso (di base 10 ascolti in 3 giorni). Esclude quelli spenti o con sola telemetria.
 - La ISS è sempre in elenco, qualunque sia la sua attività o la qualità del passaggio. Per lei controlla anche le ricezioni della rete SatNOGS, in tutti i modi.
-- Scarica le orbite da AMSAT, CelesTrak e SatNOGS e usa la più recente. Dal menu **TLE** si aggiornano o si importa un file.
+- Scarica le orbite da AMSAT, CelesTrak e SatNOGS e usa la più recente. A ogni avvio scarica TLE nuovi (si può disattivare); dal menu **TLE** si aggiornano o si importa un file.
 - Elenca i passaggi con AOS, TCA, LOS, azimut, elevazione massima, durata, frequenze, tono e Doppler, e avvisa in anticipo.
 - L'elenco mostra solo l'essenziale: un clic sul passaggio apre la finestra con tutti i dettagli.
 - Per ogni satellite mostra tutte le frequenze: downlink, uplink, tono, modo, baud.
@@ -38,6 +38,7 @@ viene bloccato: aprire *Impostazioni di Sistema → Privacy e sicurezza* e scegl
   Con anche il suo indirizzo IP, il pulsante dice quando il PC è pronto per il desktop remoto (porta 3389).
 - Mostra la mappa mondiale e l'orizzonte a 360° con i monti e l'elevazione minima del satellite in ogni direzione.
   L'orizzonte riporta i nomi delle cime davvero visibili dalla stazione; col mouse si leggono nome, quota e distanza.
+  I nomi sono quelli italiani, se esistono, oppure quelli locali: si sceglie nelle *Impostazioni*.
 
 ## Come decide se un passaggio è ricevibile
 

@@ -445,6 +445,11 @@ class Settings(QDialog):
             self.lang.addItem(name, code)
         self.lang.setCurrentIndex(self.lang.findData(cfg["lang"]))
         f.addRow("Language / Lingua", self.lang)
+        self.names = QComboBox()
+        for code, name in (("it", T("Italiani, se esistono")), ("local", T("Locali"))):
+            self.names.addItem(name, code)
+        self.names.setCurrentIndex(self.names.findData(cfg["peak_names"]))
+        f.addRow(T("Nomi dei monti"), self.names)
         self.call = QLineEdit(cfg["callsign"])
         self.loc = QLineEdit(cfg["locator"])
         self.lat = self.spin(-90, 90, cfg["lat"], 5)
@@ -538,10 +543,12 @@ class Settings(QDialog):
             b.setAutoDefault(False)
             b.clicked.connect(lambda _=False, n=name: play(n))
             sound.addWidget(b)
+        self.tle_start = QCheckBox(T("scarica sempre"))
+        self.tle_start.setChecked(cfg["tle_start"])
         self.url = QLineEdit(cfg["tle_url"])
         self.url.setPlaceholderText(T("https://… (facoltativo)"))
         for n, w in ((T("Orizzonte temporale"), self.hours), (T("Attività AMSAT ultimi"), self.days),
-                     (T("Attivo da almeno"), self.heard), (T("Verso preferito"), self.link), (T("Avviso"), self.lead), (T("Avvisa da qualità"), self.stars), (T("Suoni"), sound), (T("Fonte TLE aggiuntiva"), self.url)):
+                     (T("Attivo da almeno"), self.heard), (T("Verso preferito"), self.link), (T("Avviso"), self.lead), (T("Avvisa da qualità"), self.stars), (T("Suoni"), sound), (T("TLE all'avvio"), self.tle_start), (T("Fonte TLE aggiuntiva"), self.url)):
             f.addRow(n, w)
         right.addWidget(g)
         right.addStretch()
@@ -636,13 +643,13 @@ class Settings(QDialog):
         if moved and self.alt.value() == self.cfg["alt"]:
             self.get_alt()          # nuova posizione con la quota vecchia: la ricava dal terreno
         self.cfg.update(
-            lang=self.lang.currentData(), callsign=self.call.text().strip().upper(), locator=self.loc.text().strip().upper(),
+            lang=self.lang.currentData(), peak_names=self.names.currentData(), callsign=self.call.text().strip().upper(), locator=self.loc.text().strip().upper(),
             lat=self.lat.value(), lon=self.lon.value(), alt=self.alt.value(), ant_height=self.height_.value(),
             gain_v=self.gv.value(), gain_u=self.gu.value(), beam_v=self.bv.value(), beam_u=self.bu.value(),
             rotor=self.rotor.currentData(), tilt=self.tilt.value(), el_max=self.elmax.value(), fixed_az=self.faz.value(),
             sectors={n: c.currentData() for n, c in self.sec.items()}, open_bonus=self.bonus.value(),
             blocked_el=self.block.value(), link=self.link.currentData(), hours=self.hours.value(), days=self.days.value(),
-            lead_min=self.lead.value(), min_heard=self.heard.value(), alert_stars=self.stars.currentIndex() + 1, sounds=self.sounds.isChecked(), tle_url=self.url.text().strip(),
+            lead_min=self.lead.value(), min_heard=self.heard.value(), alert_stars=self.stars.currentIndex() + 1, sounds=self.sounds.isChecked(), tle_start=self.tle_start.isChecked(), tle_url=self.url.text().strip(),
             wol_name=self.wname.text().strip(), wol_mac=self.wmac.text().strip(), wol_addr=self.waddr.text().strip(),
             wol_host=self.whost.text().strip())
         self.accept()
@@ -943,7 +950,7 @@ class Main(QMainWindow):
         self.timer.timeout.connect(self.tick)
         self.timer.start(1000)
         if autoload:
-            self.load(False)
+            self.load(self.cfg["tle_start"])
 
     # --- utilita'
     def hhmm(self, ts, sec=False, day=False):
