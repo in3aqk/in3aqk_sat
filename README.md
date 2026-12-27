@@ -23,7 +23,7 @@ L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteri
 ## Come decide se un passaggio è ricevibile
 
 1. **Monti**: profilo calcolato dal modello del terreno fino a 80 km.
-2. **Esperienza**: per ogni direzione si sceglie *auto*, *ricevo* o *non ricevo* nelle impostazioni.
+2. **Correzioni facoltative**: di base ogni direzione è *auto* (decide il calcolo); nelle impostazioni si può forzare *ricevo* o *non ricevo*.
 3. **Antenna**: lobo stimato dal guadagno (Yagi 5 elementi VHF e 8 UHF), più l'effetto della distanza.
 
 | Qualità | Tempo utile |
@@ -36,7 +36,7 @@ L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteri
 
 ## Creare gli installer
 
-`git tag v1.0.2 -m "v1.0.2" && git push --tags`: GitHub Actions costruisce, prova e pubblica i pacchetti nella release.
+`git tag v1.2.3 -m "v1.2.3" && git push --tags`: GitHub Actions costruisce, prova e pubblica i pacchetti nella release.
 
 ## Licenza e crediti
 

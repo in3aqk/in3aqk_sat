@@ -391,7 +391,7 @@ class Settings(QDialog):
         f.addRow("Guadagno UHF (8 el.)", self.gu)
         f.addRow("Inclinazione fissa", self.tilt)
         lay.addWidget(g)
-        g = QGroupBox("Direzioni ricevibili (la tua esperienza)")
+        g = QGroupBox("Direzioni ricevibili (auto = calcolo dai monti)")
         gr = QGridLayout(g)
         self.sec = {}
         for i, n in enumerate(core.SECTORS):

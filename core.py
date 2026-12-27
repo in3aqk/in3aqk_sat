@@ -61,8 +61,7 @@ DEFAULTS = {
     "ant_height": 8.0,          # m dal suolo
     "gain_v": 9.5, "gain_u": 12.0,  # dBi: Yagi classiche, 5 el. VHF + 8 el. UHF
     "tilt": 0.0,                # inclinazione fissa delle antenne
-    "sectors": {"N": AUTO, "NE": AUTO, "E": YES, "SE": AUTO,
-                "S": AUTO, "SO": YES, "O": NO, "NO": AUTO},
+    "sectors": {n: AUTO for n in SECTORS},   # auto = decide il profilo dei monti
     "open_bonus": 5.0,          # gradi sotto il profilo dei monti accettati nei settori "ricevo"
     "blocked_el": 45.0,         # sotto questa quota i settori "non ricevo" sono chiusi
     "hours": 48, "days": 3,
