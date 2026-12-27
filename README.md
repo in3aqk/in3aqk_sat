@@ -35,6 +35,7 @@ go to *System Settings → Privacy & Security* and choose *Open Anyway*.
 - Turns on a PC over the network (Wake-on-LAN): enter its MAC address in *Settings* and a button appears.
   With its IP address too, the button tells when the PC is ready for remote desktop (port 3389).
 - World map and 360° horizon with the mountains and the minimum satellite elevation in each direction.
+  The horizon shows the names of the peaks actually visible from the station; hover to read name, height and distance.
 
 ## How a pass is judged
 
@@ -63,4 +64,5 @@ Author: **IN3AQK**. Open source under the [MIT license](LICENSE): free to use, m
 keeping the copyright notice. The interface uses Qt / PySide6 (LGPL v3).
 
 Satellite status data: AMSAT, https://status.amsat.org (CC BY 4.0). Orbits: AMSAT, CelesTrak, SatNOGS.
-Frequencies: SatNOGS DB (CC BY-SA 4.0). Terrain: Terrain Tiles on AWS. Map: Natural Earth.
+Frequencies: SatNOGS DB (CC BY-SA 4.0). Terrain: Terrain Tiles on AWS.
+Peak names: © OpenStreetMap contributors (ODbL). Map: Natural Earth.

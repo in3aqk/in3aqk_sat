@@ -8,6 +8,7 @@ import socket
 import ssl
 import sys
 import time
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -55,6 +56,8 @@ URL_OBS = ("https://network.satnogs.org/api/observations/?format=json&status=goo
            "&start={:%Y-%m-%dT%H:%M:%SZ}&end={:%Y-%m-%dT%H:%M:%SZ}")
 URL_TX = "https://db.satnogs.org/api/transmitters/?format=json&status=active"
 URL_DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{}/{}/{}.png"
+
+URL_PEAKS = "https://overpass-api.de/api/interpreter?data="
 
 SECTORS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
 AUTO, YES, NO = "auto", "ricevo", "non ricevo"
@@ -536,6 +539,44 @@ def terrain_horizon(lat, lon, alt, progress=None):
     CACHE.mkdir(exist_ok=True)
     f.write_text(json.dumps([round(float(v), 2) for v in hor]))
     return hor
+
+
+def peaks(lat, lon):
+    """Cime con nome e quota entro 50 km, da OpenStreetMap. Alla rete va solo la posizione arrotondata."""
+    la, lo = round(lat, 1), round(lon, 1)
+    f = CACHE / f"peaks_{la:.1f}_{lo:.1f}.json"
+    if f.exists():
+        return json.loads(f.read_text(encoding="utf8"))
+    q = f"[out:json][timeout:60];node[natural=peak][name][ele](around:50000,{la:.1f},{lo:.1f});out;"
+    d = json.loads(fetch(URL_PEAKS + urllib.parse.quote(q), 90))
+    if d.get("remark"):                              # risposta interrotta dal server: non va conservata
+        raise OSError(d["remark"])
+    rows = []
+    for e in d["elements"]:
+        t = e["tags"]
+        m = re.match(r"\d+(\.\d+)?", t["ele"])
+        if m:
+            local = re.split(r" - |\s*/\s*", t["name"])[0].strip()
+            rows.append([e["lat"], e["lon"], float(m[0]), t.get("name:it", local), t.get("name:en", local)])
+    CACHE.mkdir(exist_ok=True)
+    f.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf8")
+    return rows
+
+
+def visible_peaks(cfg, terrain, rows):
+    """(azimut, elevazione, quota, km, nome) delle cime che spuntano sul profilo, dalla piu' alta."""
+    if not rows or not np.any(terrain):
+        return []
+    a = np.array([r[:3] for r in rows])
+    dn = np.radians(a[:, 0] - cfg["lat"]) * 6371e3
+    de = np.radians(a[:, 1] - cfg["lon"]) * 6371e3 * math.cos(math.radians(cfg["lat"]))
+    d = np.maximum(np.hypot(dn, de), 1)
+    az = np.degrees(np.arctan2(de, dn)) % 360
+    el = np.degrees(np.arctan2(a[:, 2] - cfg["alt"] - cfg["ant_height"] - d ** 2 / (2 * 6371e3 * 4 / 3), d))
+    ter = np.interp(az, np.arange(0, 362, 2), np.append(terrain, terrain[0]))
+    out = [(float(az[i]), float(el[i]), float(a[i, 2]), float(d[i]) / 1000, L(rows[i][3], rows[i][4]))
+           for i in np.flatnonzero((el >= ter - 0.3) & (el > 1) & (d > 300))]
+    return sorted(out, key=lambda x: -x[2])
 
 
 def ground_elevation(lat, lon):

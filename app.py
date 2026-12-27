@@ -262,6 +262,35 @@ class HorizonBase(QWidget):
             f"antenna: monti fino a {ter[i]:.0f}°   satellite: minimo {eff[i]:.0f}°",
             f"antenna: mountains up to {ter[i]:.0f}°   satellite: minimum {eff[i]:.0f}°")
 
+    def peak_at(self, az):
+        """Cima piu' vicina alla direzione indicata, entro 2 gradi."""
+        near = [(abs((k[0] - az + 180) % 360 - 180), k) for k in self.win.peaks]
+        gap, k = min(near, default=(9, None))
+        return f"▲ {k[4]} {k[2]:.0f} m, {k[3]:.0f} km" if gap <= 2 else ""
+
+    def label_peaks(self, p):
+        """Nomi inclinati sopra il profilo: prima le cime piu' alte, poi quelle per cui resta posto."""
+        used = []
+        f = p.font()
+        small = QFont(f)
+        small.setPixelSize(11)
+        p.setFont(small)
+        for az, el, _, _, name in self.win.peaks:
+            q = self.pt(az, el)
+            if any(abs(q.x() - x) < 17 for x in used):
+                continue
+            used.append(q.x())
+            p.setPen(QPen(QColor(MUTED), 1))
+            p.drawLine(q, q + QPointF(0, -7))
+            p.save()
+            p.translate(q + QPointF(3, -9))
+            wide = q.x() + p.fontMetrics().horizontalAdvance(name) / 2 + 12 > self.width()
+            p.rotate(-90 if wide else -60)      # vicino al bordo destro resta dritto per non uscire
+            p.setPen(QColor(TEXT))
+            p.drawText(0, 0, name)
+            p.restore()
+        p.setFont(f)
+
 
 class Polar(HorizonBase):
     def geom(self):
@@ -326,7 +355,7 @@ class Polar(HorizonBase):
             p.setPen(QPen(QColor(AMBER), 1))
             p.drawLine(c, self.pt(self.hover, 0))
         p.drawText(QRectF(4, 0, self.width() - 8, 36), Qt.AlignLeft | Qt.TextWordWrap,
-                   self.readout(self.hover) if self.hover is not None
+                   self.readout(self.hover) + "   " + self.peak_at(self.hover) if self.hover is not None
                    else T("Marrone: monti · verde: utile nel lobo · arancione: utile ma fuori lobo"))
 
 
@@ -365,13 +394,14 @@ class Panorama(HorizonBase):
             p.drawText(QRectF(0, self.pt(0, el).y() - 9, self.L - 6, 18), Qt.AlignRight | Qt.AlignVCenter, f"{el}°")
         p.setPen(QPen(QColor(RED), 2))
         p.drawPolyline(QPolygonF([self.pt(a, eff[a % 360]) for a in range(361)]))
+        self.label_peaks(p)
         for b, col, name in (("V", BLUE, "VHF"), ("U", VIOLET, "UHF")):
             y = self.beam_top(b)
             if y is None:
                 continue
             p.setPen(QPen(QColor(col), 1.5, Qt.DashLine))
             p.drawLine(self.pt(0, y), self.pt(360, y))
-            p.drawText(self.pt(4 if b == "V" else 130, y) + QPointF(0, -4), L(f"Lobo {name} −3 dB: {y:.0f}°", f"{name} beam −3 dB: {y:.0f}°"))
+            p.drawText(QRectF(0, 20 if b == "V" else 2, self.width() - self.R, 18), Qt.AlignRight | Qt.AlignVCenter, L(f"Lobo {name} −3 dB: {y:.0f}°", f"{name} beam −3 dB: {y:.0f}°"))
         for i in range(9):
             x = self.pt(i * 45, 0)
             n = core.SECTORS[i % 8]
@@ -393,7 +423,8 @@ class Panorama(HorizonBase):
         else:
             p.drawText(8, 16, T("Marrone: monti · linea rossa: elevazione minima · verde: utile nel lobo · arancione: fuori lobo"))
         p.setPen(QColor(MUTED))
-        p.drawText(8, 34, T("Passa il mouse per leggere i valori in ogni direzione"))
+        p.drawText(8, 34, T("Passa il mouse per leggere i valori in ogni direzione") if self.hover is None
+                   else self.peak_at(self.hover))
 
 
 # ------------------------------------------------------------------ impostazioni
@@ -781,6 +812,8 @@ class Details(QDialog):
 
 class Main(QMainWindow):
     pc_checked = Signal(str, bool)
+    peaks_found = Signal(object)
+
     def __init__(self, autoload=True):
         super().__init__()
         self.cfg = core.load_config()
@@ -788,6 +821,8 @@ class Main(QMainWindow):
         self.sats, self.passes, self.shown, self.selected = [], [], [], None
         self.terrain, self.alerted, self.thread, self.pending = np.zeros(180), set(), None, None
         self.last_load = 0
+        self.peaks = []
+        self.peaks_found.connect(self.show_peaks)
         self.resize(1500, 900)
 
         self.title, self.clock, self.next = QLabel(), QLabel(), QLabel("…")
@@ -892,9 +927,9 @@ class Main(QMainWindow):
         rl.addWidget(split, 1)
         credit = QLabel(L(
             "Stato satelliti: AMSAT, https://status.amsat.org (CC BY 4.0) · Orbite: AMSAT, CelesTrak, SatNOGS · "
-            "Frequenze: SatNOGS DB · Terreno: Terrain Tiles (AWS) · Mappa: Natural Earth",
+            "Frequenze: SatNOGS DB · Terreno: Terrain Tiles (AWS) · Monti: © OpenStreetMap · Mappa: Natural Earth",
             "Satellite status data: AMSAT, https://status.amsat.org (CC BY 4.0) · Orbits: AMSAT, CelesTrak, SatNOGS · "
-            "Frequencies: SatNOGS DB · Terrain: Terrain Tiles (AWS) · Map: Natural Earth"))
+            "Frequencies: SatNOGS DB · Terrain: Terrain Tiles (AWS) · Peaks: © OpenStreetMap · Map: Natural Earth"))
         credit.setStyleSheet(f"color: {MUTED}; font-size: 11px;")
         rl.addWidget(credit)
         self.setCentralWidget(root)
@@ -953,6 +988,22 @@ class Main(QMainWindow):
             f, self.pending = self.pending, None
             self.load(f)
 
+    def find_peaks(self):
+        """Nomi dei monti: arrivano dopo, a parte, perche' i passaggi non devono aspettarli."""
+        lat, lon = self.cfg["lat"], self.cfg["lon"]
+
+        def get():
+            try:
+                self.peaks_found.emit(core.peaks(lat, lon))
+            except (OSError, ValueError, RuntimeError):   # senza rete restano senza nome, si riprova al prossimo aggiornamento
+                pass
+        threading.Thread(target=get, daemon=True).start()
+
+    def show_peaks(self, rows):
+        self.peaks = core.visible_peaks(self.cfg, self.terrain, rows)
+        self.pano.update()
+        self.polar.update()
+
     def load_failed(self, msg):
         self.statusBar().showMessage(T("Errore: ") + msg)
         if not self.passes:
@@ -961,6 +1012,7 @@ class Main(QMainWindow):
 
     def loaded(self, d):
         self.sats, self.passes, self.terrain = d["sats"], d["passes"], d["terrain"]
+        self.find_peaks()
         self.pdf.setEnabled(True)
         self.fill_activity()
         self.fill_freq()
@@ -1115,10 +1167,10 @@ class Main(QMainWindow):
             "<a href='https://github.com/in3aqk/in3aqk_sat'>github.com/in3aqk/in3aqk_sat</a><br><br>"
             + L("Stato satelliti: AMSAT, https://status.amsat.org (CC BY 4.0)<br>"
                 "Orbite: AMSAT, CelesTrak, SatNOGS<br>Frequenze: SatNOGS DB (CC BY-SA 4.0)<br>"
-                "Terreno: Terrain Tiles su AWS · Mappa: Natural Earth<br>Interfaccia: Qt / PySide6 (LGPL v3)",
+                "Terreno: Terrain Tiles su AWS · Nomi dei monti: © OpenStreetMap (ODbL)<br>Mappa: Natural Earth<br>Interfaccia: Qt / PySide6 (LGPL v3)",
                 "Satellite status data: AMSAT, https://status.amsat.org (CC BY 4.0)<br>"
                 "Orbits: AMSAT, CelesTrak, SatNOGS<br>Frequencies: SatNOGS DB (CC BY-SA 4.0)<br>"
-                "Terrain: Terrain Tiles on AWS · Map: Natural Earth<br>Interface: Qt / PySide6 (LGPL v3)")))
+                "Terrain: Terrain Tiles on AWS · Peak names: © OpenStreetMap contributors (ODbL)<br>Map: Natural Earth<br>Interface: Qt / PySide6 (LGPL v3)")))
 
     def fill_passes(self):
         now, q, k = time.time(), self.quality.currentIndex(), self.kind.currentIndex()

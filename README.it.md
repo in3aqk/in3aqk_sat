@@ -37,6 +37,7 @@ viene bloccato: aprire *Impostazioni di Sistema → Privacy e sicurezza* e scegl
 - Accende un PC via rete (Wake-on-LAN): basta inserire il suo indirizzo MAC nelle *Impostazioni* e compare il pulsante.
   Con anche il suo indirizzo IP, il pulsante dice quando il PC è pronto per il desktop remoto (porta 3389).
 - Mostra la mappa mondiale e l'orizzonte a 360° con i monti e l'elevazione minima del satellite in ogni direzione.
+  L'orizzonte riporta i nomi delle cime davvero visibili dalla stazione; col mouse si leggono nome, quota e distanza.
 
 ## Come decide se un passaggio è ricevibile
 
@@ -67,4 +68,5 @@ liberamente, mantenendo la nota di copyright. L'interfaccia usa Qt / PySide6 (LG
 ## Dati
 
 Stato satelliti: AMSAT, https://status.amsat.org (CC BY 4.0). Orbite: AMSAT, CelesTrak, SatNOGS.
-Frequenze: SatNOGS DB (CC BY-SA 4.0). Terreno: Terrain Tiles su AWS. Mappa: Natural Earth.
+Frequenze: SatNOGS DB (CC BY-SA 4.0). Terreno: Terrain Tiles su AWS.
+Nomi dei monti: © OpenStreetMap (ODbL). Mappa: Natural Earth.
