@@ -1,0 +1,107 @@
+"""Lingua dell'interfaccia: i testi nel codice sono in italiano, qui c'e' la versione inglese."""
+LANGS = {"en": "English", "it": "Italiano"}
+lang = "en"
+
+
+def set_lang(code):
+    global lang
+    lang = code if code in LANGS else "en"
+
+
+def L(it, en):
+    """Sceglie tra due testi, per le frasi con valori all'interno."""
+    return it if lang == "it" else en
+
+
+def T(text):
+    """Traduce un testo fisso; se manca la traduzione resta com'e'."""
+    return text if lang == "it" else EN.get(text, text)
+
+
+EN = {
+    # nomi usati dal motore
+    "SO": "SW", "O": "W", "NO": "NW", "ricevo": "open", "non ricevo": "blocked",
+    "Lineare SSB": "SSB linear", "Digitale": "Digital", "Telemetria": "Telemetry",
+    "Non ricevibile": "Not workable", "Marginale": "Marginal", "Buono": "Good", "Ottimo": "Excellent",
+    "67.0 Hz (attivazione 74.4 Hz)": "67.0 Hz (arm with 74.4 Hz)",
+    "Locatore non valido": "Invalid locator", "dato mancante": "data missing",
+    "Dati AMSAT non disponibili: ": "AMSAT data not available: ",
+    # mappe
+    "in corso": "now",
+    "Scarico attività AMSAT, orbite e frequenze…": "Downloading AMSAT activity, orbits and frequencies…",
+    "Calcolo i passaggi…": "Computing passes…",
+    "Rotella: zoom · trascina: sposta · doppio clic: ripristina": "Wheel: zoom · drag: move · double click: reset",
+    "Marrone: monti · rosso: non ricevibile · verde: tratto utile":
+        "Brown: mountains · red: not workable · green: usable part",
+    "Marrone: monti visti dall'antenna · linea rossa: elevazione minima del satellite":
+        "Brown: mountains seen from the antenna · red line: minimum satellite elevation",
+    "Passa il mouse per leggere i valori in ogni direzione": "Move the mouse to read the values in each direction",
+    # impostazioni
+    "Impostazioni stazione": "Station settings", "Stazione": "Station", " m s.l.m.": " m a.s.l.",
+    " m dal suolo": " m above ground", "Quota dal modello del terreno": "Altitude from terrain model",
+    "Nominativo": "Callsign", "Locatore": "Locator", "Latitudine": "Latitude", "Longitudine": "Longitude",
+    "Quota": "Altitude", "Altezza antenna": "Antenna height",
+    "Antenne (rotore solo in azimut)": "Antennas (azimuth rotator only)",
+    "Guadagno VHF (5 el.)": "VHF gain (5 el.)", "Guadagno UHF (8 el.)": "UHF gain (8 el.)",
+    "Inclinazione fissa": "Fixed tilt",
+    "Direzioni ricevibili (auto = calcolo dai monti)": "Workable directions (auto = computed from terrain)",
+    "«ricevo»: tolleranza sotto i monti": "“open”: tolerance below the ridge",
+    "«non ricevo»: chiuso fino a": "“blocked”: closed up to",
+    "Previsione e avvisi": "Prediction and alerts", " ore": " hours", " giorni": " days",
+    " minuti prima": " minutes before", "Orizzonte temporale": "Prediction span",
+    "Attività AMSAT ultimi": "AMSAT activity, last", " ascolti": " reports heard", "Attivo da almeno": "Active from at least", "Più attivi": "Most active",
+    "Avviso": "Alert", "Avvisa da qualità": "Alert from quality",
+    "Fonte TLE aggiuntiva": "Extra TLE source", "https://… (facoltativo)": "https://… (optional)",
+    "Salva": "Save", "Annulla": "Cancel",
+    "L'indirizzo deve iniziare con http:// o https://": "The address must start with http:// or https://",
+    # stampa
+    "Stampa passaggi in PDF": "Print passes to PDF", "Satelliti": "Satellites", "Tutti": "All", "Nessuno": "None",
+    "Solo tipo…": "Only type…", "Passaggi": "Passes", "Da oggi": "From today", "Da domani": "From tomorrow",
+    "Tutti i passaggi": "All passes", "Da marginale": "Marginal or better", "Da buono": "Good or better",
+    "Solo ottimi": "Excellent only", "Anche quelli che coincidono": "Include overlapping passes",
+    "Passaggi contemporanei a uno più importante, stampati in grigio":
+        "Passes at the same time as a more important one, printed in grey",
+    "Inizio": "Start", "Giorni": "Days", "Qualità": "Quality", "Ora AOS": "AOS hour", "dalle": "from", "alle": "to",
+    "Cosa stampare": "What to print",
+    "Oltre i 5 giorni gli orari possono spostarsi: ristampa con TLE aggiornati.":
+        "Beyond 5 days times may drift: print again with fresh TLEs.",
+    "Crea PDF…": "Create PDF…", "Seleziona almeno un satellite.": "Select at least one satellite.",
+    "L'ora di inizio e quella di fine coincidono.": "Start and end hour are the same.",
+    "Salva PDF": "Save PDF", "Tratto utile": "Usable part", "Frequenze downlink e uplink": "Downlink and uplink frequencies",
+    "Tono (CTCSS)": "Tone (CTCSS)", "Doppler massimo": "Maximum Doppler",
+    "Tabella finale con tutte le frequenze dei satelliti": "Final table with all satellite frequencies",
+    "impossibile scrivere il file PDF": "cannot write the PDF file",
+    # finestra principale
+    "Aggiorna": "Refresh", "Scarica TLE aggiornati": "Download fresh TLEs", "Importa file TLE…": "Import TLE file…",
+    "Rimuovi TLE importati": "Remove imported TLEs", "Impostazioni": "Settings", "Stampa PDF": "Print PDF",
+    "Info": "About", "Tutti i tipi": "All types", "In ordine di orario": "Sort by time",
+    "In ordine di priorità": "Sort by priority", "Orari UTC": "UTC times",
+    "Fra": "In", "Tipo": "Type", "El max": "Max el", "Durata": "Duration", "Utile da": "Usable from",
+    "Utile a": "Usable to", "Note": "Notes", "Modo": "Mode", "Priorità": "Priority", "Punteggio": "Score",
+    "Sentito": "Heard", "Solo telemetria": "Telemetry only", "Non sentito": "Not heard", "Ultimo ascolto": "Last heard",
+    "Tono": "Tone", "Età TLE": "TLE age", "Con le tue antenne": "With your antennas",
+    "Prossimi passaggi": "Upcoming passes", "Attività AMSAT": "AMSAT activity", "Invertente": "Inverting",
+    "Tuo impianto": "Your station", "Descrizione": "Description",
+    "Cerca satellite, modo o frequenza…": "Search satellite, mode or frequency…", "Frequenze": "Frequencies",
+    "Seleziona un passaggio": "Select a pass", "Ora": "Time", "Azimut": "Azimuth", "Elevazione": "Elevation",
+    "Distanza km": "Range km", "Segnale dB": "Signal dB", "Utile": "Usable", "Orizzonte 360°": "360° horizon",
+    "Vista polare": "Polar view", "Dettaglio passaggio": "Pass details",
+    "Errore: ": "Error: ", "Dati non disponibili": "Data not available",
+    " · senza orbita valida: ": " · no valid orbit: ", " · ATTENZIONE: ": " · WARNING: ",
+    "Orbita non disponibile": "Orbit not available", "No: fuori da VHF/UHF": "No: outside VHF/UHF",
+    "Solo ascolto": "Receive only", "Sì": "Yes", "sì": "yes", "no": "no",
+    "Solo ascolto (uplink fuori banda)": "Receive only (uplink out of band)",
+    "Ricezione e trasmissione": "Receive and transmit", "Solo ricezione": "Receive only",
+    "Ascolto fuori banda antenne": "Listening outside antenna bands",
+    "non sentita di recente": "not heard recently", "equipaggio ↓ 145.800": "crew ↓ 145.800",
+    "equipaggio 145.800": "crew 145.800", "tono ": "tone ", "in ombra: AO-7 spento": "in eclipse: AO-7 off",
+    "in ombra: spento": "in eclipse: off", "con interruzione": "with a gap", "coincide con ": "overlaps ",
+    "nessuno": "none", "Nessun passaggio con questi filtri": "No passes with these filters",
+    "terminato": "ended", "%H:%M:%S locale  ·  ": "%H:%M:%S local  ·  ",
+    "Nessun passaggio consigliato nel periodo": "No recommended pass in this period",
+    "Importa TLE": "Import TLE", "TLE (*.txt *.tle);;Tutti i file (*)": "TLE (*.txt *.tle);;All files (*)",
+    "Nessun TLE valido nel file.": "No valid TLE in the file.",
+    " · in grigio chi coincide con un passaggio più importante": " · grey: overlaps a more important pass",
+    "Nessun passaggio con questi criteri.": "No passes match these criteria.",
+    "Frequenze dei satelliti (MHz)": "Satellite frequencies (MHz)",
+}

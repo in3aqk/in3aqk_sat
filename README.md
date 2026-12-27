@@ -1,51 +1,52 @@
 # in3aqk_sat
 
-Previsione dei passaggi dei satelliti radioamatoriali davvero attivi, calcolata per una stazione in valle
-con antenne direttive e rotore solo in azimut. Interfaccia in PySide6 (Qt 6).
+Pass prediction for the amateur radio satellites that are actually active, computed for a station in a valley
+with directional antennas and an azimuth-only rotator. Interface built with PySide6 (Qt 6), in English and Italian.
 
-## Avvio
+[Versione italiana](README.it.md)
 
-- **Windows**: `in3aqk_sat-…-windows-setup.exe` dalla pagina *Releases*
-- **Linux (Debian, Ubuntu, Mint)**: `sudo apt install ./in3aqk_sat-…-linux-amd64.deb`; per le altre distribuzioni c'è il `.tar.gz`
-- **macOS**: doppio clic su `avvia.command` (serve Python 3.11 o successivo); per avere una vera app: `packaging/macos.sh`, poi copiare `dist/IN3AQK Sat.app` in Applicazioni
+## Getting started
 
-L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteriori informazioni → Esegui comunque*).
+- **Windows**: `in3aqk_sat-…-windows-setup.exe` from the *Releases* page
+- **Linux (Debian, Ubuntu, Mint)**: `sudo apt install ./in3aqk_sat-…-linux-amd64.deb`; other distributions can use the `.tar.gz`
+- **macOS**: double click `avvia.command` (needs Python 3.11 or later); for a real app run `packaging/macos.sh`,
+  then copy `dist/IN3AQK Sat.app` to Applications
 
-## Cosa fa
+The Windows installer is not signed: SmartScreen may show a warning (*More info → Run anyway*).
 
-- Legge da [status.amsat.org](https://status.amsat.org) i rapporti degli ultimi giorni e classifica i satelliti per attività.
-- Scarica le orbite da AMSAT, CelesTrak e SatNOGS e usa la più recente. Dal menu **TLE** si aggiornano o si importa un file.
-- Elenca i passaggi con AOS, TCA, LOS, azimut, elevazione massima, durata, frequenze, tono e Doppler, e avvisa in anticipo.
-- Per ogni satellite mostra tutte le frequenze: downlink, uplink, tono, modo, baud.
-- Priorità: ISS, lineari SSB, digitali, FM. Chi coincide con un passaggio più importante appare in grigio.
-- Stampa in PDF i passaggi dei giorni successivi (A4 orizzontale, da 1 a 10 giorni), scegliendo satelliti,
-  tipi, qualità, fascia oraria e dati da stampare: frequenze, toni, Doppler, note.
-- Mostra la mappa mondiale e l'orizzonte a 360° con i monti e l'elevazione minima del satellite in ogni direzione.
+## Features
 
-## Come decide se un passaggio è ricevibile
+- Reads the reports of the last days from [status.amsat.org](https://status.amsat.org) and follows only the satellites
+  heard often enough (10 reports by default), plus the ISS.
+- Downloads orbits from AMSAT, CelesTrak and SatNOGS and uses the most recent. The **TLE** menu refreshes them or imports a file.
+- Lists passes with AOS, TCA, LOS, azimuth, maximum elevation, duration, frequencies, tone and Doppler, with advance alerts.
+- Shows all frequencies of each satellite: downlink, uplink, tone, mode, baud rate.
+- Priority: ISS, SSB linear, digital, FM. Passes overlapping a more important one are shown in grey.
+- Prints the passes of the next days to PDF, choosing satellites, quality, hours and data to include.
+- World map and 360° horizon with the mountains and the minimum satellite elevation in each direction.
 
-1. **Monti**: profilo calcolato dal modello del terreno fino a 80 km.
-2. **Correzioni facoltative**: di base ogni direzione è *auto* (decide il calcolo); nelle impostazioni si può forzare *ricevo* o *non ricevo*.
-3. **Antenna**: lobo stimato dal guadagno (Yagi 5 elementi VHF e 8 UHF), più l'effetto della distanza.
+## How a pass is judged
 
-| Qualità | Tempo utile |
+1. **Mountains**: horizon computed from a terrain model up to 80 km.
+2. **Optional overrides**: every direction is *auto* by default; it can be forced to *open* or *blocked* in the settings.
+3. **Antenna**: beam estimated from the gain (5 element VHF and 8 element UHF Yagi), plus the effect of distance.
+
+| Quality | Usable time |
 |---|---|
-| Ottimo | almeno 6 minuti, con buon segnale |
-| Buono | almeno 3 minuti |
-| Marginale | almeno 1 minuto |
+| Excellent | at least 6 minutes, with a good signal |
+| Good | at least 3 minutes |
+| Marginal | at least 1 minute |
 
-È una stima: non considera edifici, alberi, rumore locale né polarizzazione.
+This is an estimate: buildings, trees, local noise and polarization are not considered.
 
-## Creare gli installer
+## Building the installers
 
-`git tag v1.2.3 -m "v1.2.3" && git push --tags`: GitHub Actions costruisce, prova e pubblica i pacchetti nella release.
+`git tag v1.2.3 -m "v1.2.3" && git push --tags`: GitHub Actions builds, tests and publishes the packages.
 
-## Licenza e crediti
+## License and credits
 
-Autore: **IN3AQK**. Software open source con [licenza MIT](LICENSE): si può usare, modificare e ridistribuire
-liberamente, mantenendo la nota di copyright. L'interfaccia usa Qt / PySide6 (LGPL v3).
+Author: **IN3AQK**. Open source under the [MIT license](LICENSE): free to use, modify and redistribute,
+keeping the copyright notice. The interface uses Qt / PySide6 (LGPL v3).
 
-## Dati
-
-Stato satelliti: AMSAT, https://status.amsat.org (CC BY 4.0). Orbite: AMSAT, CelesTrak, SatNOGS.
-Frequenze: SatNOGS DB (CC BY-SA 4.0). Terreno: Terrain Tiles su AWS. Mappa: Natural Earth.
+Satellite status data: AMSAT, https://status.amsat.org (CC BY 4.0). Orbits: AMSAT, CelesTrak, SatNOGS.
+Frequencies: SatNOGS DB (CC BY-SA 4.0). Terrain: Terrain Tiles on AWS. Map: Natural Earth.

@@ -11,7 +11,8 @@ cat > "$R/usr/share/applications/in3aqk_sat.desktop" <<D
 [Desktop Entry]
 Type=Application
 Name=IN3AQK Sat
-Comment=Previsione passaggi satelliti radioamatoriali
+Comment=Amateur radio satellite pass prediction
+Comment[it]=Previsione passaggi satelliti radioamatoriali
 Exec=/opt/in3aqk_sat/in3aqk_sat
 Terminal=false
 Categories=HamRadio;Science;
@@ -26,7 +27,7 @@ Maintainer: IN3AQK <in3aqk@users.noreply.github.com>
 Depends: libc6, libgl1, libegl1, libxcb-cursor0, libxkbcommon-x11-0, libxcb-icccm4, libxcb-keysyms1, libxcb-shape0, libxcb-xinerama0, libdbus-1-3, libfontconfig1
 Section: hamradio
 Priority: optional
-Description: Previsione passaggi satelliti radioamatoriali
- Mostra i satelliti piu' attivi secondo AMSAT e i passaggi ricevibili dalla stazione.
+Description: Amateur radio satellite pass prediction
+ Shows the most active satellites according to AMSAT and the passes workable from the station.
 D
 dpkg-deb --build --root-owner-group "$R" "dist/in3aqk_sat-$VER-linux-amd64.deb"

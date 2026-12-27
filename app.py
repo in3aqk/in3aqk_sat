@@ -15,7 +15,9 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
+import i18n
 import report
+from i18n import L, T
 
 BG, PANEL, GRID, TEXT, MUTED = "#11161d", "#19212b", "#334152", "#e6edf3", "#93a1b1"
 GREEN, AMBER, RED, BLUE, VIOLET = "#3fb950", "#e3a008", "#f0605a", "#58a6ff", "#bc8cff"
@@ -52,7 +54,7 @@ def dur(s):
 def countdown(s):
     s = int(s)
     if s <= 0:
-        return "in corso"
+        return T("in corso")
     return f"{s // 3600} h {s % 3600 // 60:02d} m" if s >= 3600 else f"{s // 60} m {s % 60:02d} s"
 
 
@@ -69,16 +71,17 @@ class Worker(QObject):
     def run(self):
         try:
             cfg, warn = self.cfg, []
-            self.status.emit("Scarico attività AMSAT, orbite e frequenze…")
+            self.status.emit(T("Scarico attività AMSAT, orbite e frequenze…"))
             sats, unmatched = core.load_satellites(cfg, warn, self.force)
             try:
                 terrain = core.terrain_horizon(cfg["lat"], cfg["lon"], cfg["alt"] + cfg["ant_height"],
                                                self.status.emit)
             except OSError as e:
                 terrain = np.zeros(180)
-                warn.append(f"Profilo dei monti non disponibile, orizzonte piatto ({e})")
-            self.status.emit("Calcolo i passaggi…")
-            passes = core.find_passes(cfg, sats, terrain, time.time(), cfg["hours"])
+                warn.append(L(f"Profilo dei monti non disponibile, orizzonte piatto ({e})",
+                              f"Mountain profile not available, flat horizon ({e})"))
+            self.status.emit(T("Calcolo i passaggi…"))
+            passes = core.find_passes(cfg, core.active(cfg, sats), terrain, time.time(), cfg["hours"])
             self.done.emit({"sats": sats, "unmatched": unmatched, "terrain": terrain,
                             "passes": passes, "warn": warn})
         except Exception as e:                       # mostrato all'utente nella finestra
@@ -91,7 +94,7 @@ class WorldMap(QWidget):
         super().__init__()
         self.win, self.zoom, self.center, self.drag = win, 1.0, QPointF(11, 20), None
         self.setMinimumSize(420, 230)
-        self.setToolTip("Rotella: zoom · trascina: sposta · doppio clic: ripristina")
+        self.setToolTip(T("Rotella: zoom · trascina: sposta · doppio clic: ripristina"))
         self.land = QPainterPath()
         for ring in json.loads((core.DATA / "world.json").read_text(encoding="utf8")):
             self.land.addPolygon(QPolygonF([QPointF(x, -y) for x, y in ring]))
@@ -224,8 +227,9 @@ class HorizonBase(QWidget):
     def readout(self, az):
         ter, eff = self.curves()
         i = int(az) % 360
-        return (f"Az {i}° {core.sector_of(i)}   antenna: monti fino a {ter[i]:.0f}°   "
-                f"satellite: minimo {eff[i]:.0f}°")
+        return f"Az {i}° {T(core.sector_of(i))}   " + L(
+            f"antenna: monti fino a {ter[i]:.0f}°   satellite: minimo {eff[i]:.0f}°",
+            f"antenna: mountains up to {ter[i]:.0f}°   satellite: minimum {eff[i]:.0f}°")
 
 
 class Polar(HorizonBase):
@@ -269,7 +273,7 @@ class Polar(HorizonBase):
             p.drawLine(c, self.pt(i * 45, 0))
             q = c + (self.pt(i * 45, 0) - c) * (1 + 13 / r)
             p.setPen(QColor(TEXT))
-            p.drawText(QRectF(q.x() - 20, q.y() - 10, 40, 20), Qt.AlignCenter, name)
+            p.drawText(QRectF(q.x() - 20, q.y() - 10, 40, 20), Qt.AlignCenter, T(name))
         s = self.win.selected
         if s:
             pts = [self.pt(a, e) for a, e in zip(s.az, s.el)]
@@ -291,7 +295,7 @@ class Polar(HorizonBase):
             p.setPen(QPen(QColor(AMBER), 1))
             p.drawLine(c, self.pt(self.hover, 0))
         p.drawText(8, 16, self.readout(self.hover) if self.hover is not None
-                   else "Marrone: monti · rosso: non ricevibile · verde: tratto utile")
+                   else T("Marrone: monti · rosso: non ricevibile · verde: tratto utile"))
 
 
 # ------------------------------------------------------------------ orizzonte: panorama
@@ -333,14 +337,14 @@ class Panorama(HorizonBase):
             y = self.beam_top(b)
             p.setPen(QPen(QColor(col), 1.5, Qt.DashLine))
             p.drawLine(self.pt(0, y), self.pt(360, y))
-            p.drawText(self.pt(4 if b == "V" else 130, y) + QPointF(0, -4), f"Lobo {name} −3 dB: {y:.0f}°")
+            p.drawText(self.pt(4 if b == "V" else 130, y) + QPointF(0, -4), L(f"Lobo {name} −3 dB: {y:.0f}°", f"{name} beam −3 dB: {y:.0f}°"))
         for i in range(9):
             x = self.pt(i * 45, 0)
             n = core.SECTORS[i % 8]
             idx = [a for a in range(360) if core.sector_of(a) == n]
             p.setPen(QColor(TEXT))
             p.drawText(QRectF(x.x() - 40, x.y() + 3, 80, 34).intersected(QRectF(0, 0, self.width(), 9999)),
-                       Qt.AlignHCenter, f"{n}\nmin {np.median(eff[idx]):.0f}°")
+                       Qt.AlignHCenter, f"{T(n)}\nmin {np.median(eff[idx]):.0f}°")
         s = self.win.selected
         if s:
             for i in range(1, len(s.t)):
@@ -353,82 +357,89 @@ class Panorama(HorizonBase):
             p.setPen(QPen(QColor(AMBER), 1))
             p.drawLine(self.pt(self.hover, 0), self.pt(self.hover, 90))
         else:
-            p.drawText(8, 16, "Marrone: monti visti dall'antenna · linea rossa: elevazione minima del satellite")
+            p.drawText(8, 16, T("Marrone: monti visti dall'antenna · linea rossa: elevazione minima del satellite"))
         p.setPen(QColor(MUTED))
-        p.drawText(8, 34, "Passa il mouse per leggere i valori in ogni direzione")
+        p.drawText(8, 34, T("Passa il mouse per leggere i valori in ogni direzione"))
 
 
 # ------------------------------------------------------------------ impostazioni
 class Settings(QDialog):
     def __init__(self, cfg, parent):
         super().__init__(parent)
-        self.setWindowTitle("Impostazioni stazione")
+        self.setWindowTitle(T("Impostazioni stazione"))
         self.cfg, self.busy = dict(cfg), False
         lay = QVBoxLayout(self)
-        g = QGroupBox("Stazione")
+        g = QGroupBox(T("Stazione"))
         f = QFormLayout(g)
+        self.lang = QComboBox()
+        for code, name in i18n.LANGS.items():
+            self.lang.addItem(name, code)
+        self.lang.setCurrentIndex(self.lang.findData(cfg["lang"]))
+        f.addRow("Language / Lingua", self.lang)
         self.call = QLineEdit(cfg["callsign"])
         self.loc = QLineEdit(cfg["locator"])
         self.lat = self.spin(-90, 90, cfg["lat"], 5)
         self.lon = self.spin(-180, 180, cfg["lon"], 5)
-        self.alt = self.spin(-400, 6000, cfg["alt"], 0, " m s.l.m.")
-        self.height_ = self.spin(0, 100, cfg["ant_height"], 1, " m dal suolo")
-        self.auto = QPushButton("Quota dal modello del terreno")
+        self.alt = self.spin(-400, 6000, cfg["alt"], 0, T(" m s.l.m."))
+        self.height_ = self.spin(0, 100, cfg["ant_height"], 1, T(" m dal suolo"))
+        self.auto = QPushButton(T("Quota dal modello del terreno"))
         self.auto.clicked.connect(self.get_alt)
-        for n, w in (("Nominativo", self.call), ("Locatore", self.loc), ("Latitudine", self.lat),
-                     ("Longitudine", self.lon), ("Quota", self.alt), ("", self.auto),
-                     ("Altezza antenna", self.height_)):
+        for n, w in ((T("Nominativo"), self.call), (T("Locatore"), self.loc), (T("Latitudine"), self.lat),
+                     (T("Longitudine"), self.lon), (T("Quota"), self.alt), ("", self.auto),
+                     (T("Altezza antenna"), self.height_)):
             f.addRow(n, w)
         self.loc.textEdited.connect(self.from_loc)
         self.lat.valueChanged.connect(self.from_coord)
         self.lon.valueChanged.connect(self.from_coord)
         lay.addWidget(g)
-        g = QGroupBox("Antenne (rotore solo in azimut)")
+        g = QGroupBox(T("Antenne (rotore solo in azimut)"))
         f = QFormLayout(g)
         self.gv = self.spin(0, 25, cfg["gain_v"], 1, " dBi")
         self.gu = self.spin(0, 25, cfg["gain_u"], 1, " dBi")
         self.tilt = self.spin(0, 60, cfg["tilt"], 0, "°")
-        f.addRow("Guadagno VHF (5 el.)", self.gv)
-        f.addRow("Guadagno UHF (8 el.)", self.gu)
-        f.addRow("Inclinazione fissa", self.tilt)
+        f.addRow(T("Guadagno VHF (5 el.)"), self.gv)
+        f.addRow(T("Guadagno UHF (8 el.)"), self.gu)
+        f.addRow(T("Inclinazione fissa"), self.tilt)
         lay.addWidget(g)
-        g = QGroupBox("Direzioni ricevibili (auto = calcolo dai monti)")
+        g = QGroupBox(T("Direzioni ricevibili (auto = calcolo dai monti)"))
         gr = QGridLayout(g)
         self.sec = {}
         for i, n in enumerate(core.SECTORS):
             c = QComboBox()
-            c.addItems([core.AUTO, core.YES, core.NO])
-            c.setCurrentText(cfg["sectors"].get(n, core.AUTO))
+            for rule in (core.AUTO, core.YES, core.NO):
+                c.addItem(T(rule), rule)
+            c.setCurrentIndex(c.findData(cfg["sectors"].get(n, core.AUTO)))
             self.sec[n] = c
-            gr.addWidget(QLabel(n), i % 4, i // 4 * 2)
+            gr.addWidget(QLabel(T(n)), i % 4, i // 4 * 2)
             gr.addWidget(c, i % 4, i // 4 * 2 + 1)
         self.bonus = self.spin(0, 45, cfg["open_bonus"], 0, "°")
         self.block = self.spin(0, 90, cfg["blocked_el"], 0, "°")
-        gr.addWidget(QLabel("«ricevo»: tolleranza sotto i monti"), 4, 0, 1, 3)
+        gr.addWidget(QLabel(T("«ricevo»: tolleranza sotto i monti")), 4, 0, 1, 3)
         gr.addWidget(self.bonus, 4, 3)
-        gr.addWidget(QLabel("«non ricevo»: chiuso fino a"), 5, 0, 1, 3)
+        gr.addWidget(QLabel(T("«non ricevo»: chiuso fino a")), 5, 0, 1, 3)
         gr.addWidget(self.block, 5, 3)
         lay.addWidget(g)
-        g = QGroupBox("Previsione e avvisi")
+        g = QGroupBox(T("Previsione e avvisi"))
         f = QFormLayout(g)
-        self.hours, self.days, self.lead = QSpinBox(), QSpinBox(), QSpinBox()
-        for w, lo, hi, k, suf in ((self.hours, 6, 120, "hours", " ore"), (self.days, 1, 30, "days", " giorni"),
-                                  (self.lead, 0, 120, "lead_min", " minuti prima")):
+        self.hours, self.days, self.lead, self.heard = QSpinBox(), QSpinBox(), QSpinBox(), QSpinBox()
+        for w, lo, hi, k, suf in ((self.hours, 6, 120, "hours", T(" ore")), (self.days, 1, 30, "days", T(" giorni")),
+                                  (self.heard, 1, 500, "min_heard", T(" ascolti")),
+                                  (self.lead, 0, 120, "lead_min", T(" minuti prima"))):
             w.setRange(lo, hi)
             w.setSuffix(suf)
             w.setValue(cfg[k])
         self.stars = QComboBox()
-        self.stars.addItems(core.STAR_TEXT[1:])
+        self.stars.addItems([T(x) for x in core.STAR_TEXT[1:]])
         self.stars.setCurrentIndex(cfg["alert_stars"] - 1)
         self.url = QLineEdit(cfg["tle_url"])
-        self.url.setPlaceholderText("https://… (facoltativo)")
-        for n, w in (("Orizzonte temporale", self.hours), ("Attività AMSAT ultimi", self.days),
-                     ("Avviso", self.lead), ("Avvisa da qualità", self.stars), ("Fonte TLE aggiuntiva", self.url)):
+        self.url.setPlaceholderText(T("https://… (facoltativo)"))
+        for n, w in ((T("Orizzonte temporale"), self.hours), (T("Attività AMSAT ultimi"), self.days),
+                     (T("Attivo da almeno"), self.heard), (T("Avviso"), self.lead), (T("Avvisa da qualità"), self.stars), (T("Fonte TLE aggiuntiva"), self.url)):
             f.addRow(n, w)
         lay.addWidget(g)
         b = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        b.button(QDialogButtonBox.Save).setText("Salva")
-        b.button(QDialogButtonBox.Cancel).setText("Annulla")
+        b.button(QDialogButtonBox.Save).setText(T("Salva"))
+        b.button(QDialogButtonBox.Cancel).setText(T("Annulla"))
         b.accepted.connect(self.save)
         b.rejected.connect(self.reject)
         lay.addWidget(b)
@@ -460,72 +471,77 @@ class Settings(QDialog):
         try:
             self.alt.setValue(core.ground_elevation(self.lat.value(), self.lon.value()))
         except (OSError, ValueError, KeyError) as e:
-            QMessageBox.warning(self, "Quota", f"Quota non disponibile: {e}")
+            QMessageBox.warning(self, T("Quota"), L(f"Quota non disponibile: {e}", f"Altitude not available: {e}"))
 
     def save(self):
         try:
             core.locator_to_latlon(self.loc.text())
         except ValueError as e:
-            QMessageBox.warning(self, "Locatore", str(e))
+            QMessageBox.warning(self, T("Locatore"), str(e))
             return
         if self.url.text().strip() and not self.url.text().strip().startswith(("http://", "https://")):
-            QMessageBox.warning(self, "TLE", "L'indirizzo deve iniziare con http:// o https://")
+            QMessageBox.warning(self, "TLE", T("L'indirizzo deve iniziare con http:// o https://"))
             return
         moved = max(abs(self.lat.value() - self.cfg["lat"]), abs(self.lon.value() - self.cfg["lon"])) > .003
         if moved and self.alt.value() == self.cfg["alt"]:
             self.get_alt()          # nuova posizione con la quota vecchia: la ricava dal terreno
         self.cfg.update(
-            callsign=self.call.text().strip().upper(), locator=self.loc.text().strip().upper(),
+            lang=self.lang.currentData(), callsign=self.call.text().strip().upper(), locator=self.loc.text().strip().upper(),
             lat=self.lat.value(), lon=self.lon.value(), alt=self.alt.value(), ant_height=self.height_.value(),
             gain_v=self.gv.value(), gain_u=self.gu.value(), tilt=self.tilt.value(),
-            sectors={n: c.currentText() for n, c in self.sec.items()}, open_bonus=self.bonus.value(),
+            sectors={n: c.currentData() for n, c in self.sec.items()}, open_bonus=self.bonus.value(),
             blocked_el=self.block.value(), hours=self.hours.value(), days=self.days.value(),
-            lead_min=self.lead.value(), alert_stars=self.stars.currentIndex() + 1, tle_url=self.url.text().strip())
+            lead_min=self.lead.value(), min_heard=self.heard.value(), alert_stars=self.stars.currentIndex() + 1, tle_url=self.url.text().strip())
         self.accept()
 
 
 class PrintDialog(QDialog):
-    def __init__(self, sats, saved, parent):
+    def __init__(self, sats, active, saved, parent):
         super().__init__(parent)
-        self.setWindowTitle("Stampa passaggi in PDF")
+        self.setWindowTitle(T("Stampa passaggi in PDF"))
         self.resize(720, 520)
         saved = saved or {}
         lay, cols = QVBoxLayout(self), QHBoxLayout()
         lay.addLayout(cols, 1)
 
-        g = QGroupBox("Satelliti")
+        g = QGroupBox(T("Satelliti"))
         gl = QVBoxLayout(g)
         pick = QHBoxLayout()
-        for text, prio in [("Tutti", None), ("Nessuno", -1)]:
+        for text, prio in [(T("Tutti"), None), (T("Nessuno"), -1)]:
             b = QPushButton(text)
             b.clicked.connect(lambda _=False, k=prio: self.check(lambda s: k is None))
             pick.addWidget(b)
+        b = QPushButton(T("Più attivi"))
+        ids = {s.norad for s in active}
+        b.clicked.connect(lambda: self.check(lambda s: s.norad in ids))
+        pick.addWidget(b)
         only = QComboBox()
-        only.addItems(["Solo tipo…"] + core.PRIORITY)
+        only.addItems([T("Solo tipo…")] + [T(x) for x in core.PRIORITY])
         only.activated.connect(lambda i: i and self.check(lambda s: s.modes[0]["prio"] == i - 1))
         pick.addWidget(only)
         gl.addLayout(pick)
         self.list = QListWidget()
-        off = set(saved.get("off", []))
+        on, off = set(saved.get("on", [])), set(saved.get("off", []))
+        on |= {s.norad for s in active} - off      # senza scelte salvate: solo i piu' attivi
         for s in sorted(sats, key=lambda s: (s.modes[0]["prio"], -s.score)):
             it = QListWidgetItem(f"{s.name}  ·  {s.modes[0]['mode']}  ·  ↓ {mhz(s.modes[0]['tx']['dl'])}")
             it.setData(Qt.UserRole, s.norad)
             it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
-            it.setCheckState(Qt.Unchecked if s.norad in off else Qt.Checked)
+            it.setCheckState(Qt.Checked if s.norad in on else Qt.Unchecked)
             self.list.addItem(it)
         self.sats = {s.norad: s for s in sats}
         gl.addWidget(self.list)
         cols.addWidget(g, 1)
 
         right = QVBoxLayout()
-        g = QGroupBox("Passaggi")
+        g = QGroupBox(T("Passaggi"))
         f = QFormLayout(g)
         self.first, self.days, self.quality = QComboBox(), QSpinBox(), QComboBox()
-        self.first.addItems(["Da oggi", "Da domani"])
+        self.first.addItems([T("Da oggi"), T("Da domani")])
         self.first.setCurrentIndex(saved.get("first", 1))
         self.days.setRange(1, 10)
         self.days.setValue(saved.get("days", 3))
-        self.quality.addItems(["Tutti i passaggi", "Da marginale", "Da buono", "Solo ottimi"])
+        self.quality.addItems([T("Tutti i passaggi"), T("Da marginale"), T("Da buono"), T("Solo ottimi")])
         self.quality.setCurrentIndex(saved.get("quality", 2))
         self.h0, self.h1 = QSpinBox(), QSpinBox()
         self.h0.setRange(0, 23)
@@ -533,31 +549,31 @@ class PrintDialog(QDialog):
         self.h0.setValue(saved.get("h0", 0))
         self.h1.setValue(saved.get("h1", 24))
         hl = QHBoxLayout()
-        for w in (QLabel("dalle"), self.h0, QLabel("alle"), self.h1):
+        for w in (QLabel(T("dalle")), self.h0, QLabel(T("alle")), self.h1):
             hl.addWidget(w)
-        self.clashes = QCheckBox("Anche quelli che coincidono")
-        self.clashes.setToolTip("Passaggi contemporanei a uno più importante, stampati in grigio")
-        self.clashes.setChecked(saved.get("clashes", True))
-        for n, w in (("Inizio", self.first), ("Giorni", self.days), ("Qualità", self.quality), ("Ora AOS", hl),
+        self.clashes = QCheckBox(T("Anche quelli che coincidono"))
+        self.clashes.setToolTip(T("Passaggi contemporanei a uno più importante, stampati in grigio"))
+        self.clashes.setChecked(saved.get("clashes", False))
+        for n, w in ((T("Inizio"), self.first), (T("Giorni"), self.days), (T("Qualità"), self.quality), (T("Ora AOS"), hl),
                      ("", self.clashes)):
             f.addRow(n, w)
         right.addWidget(g)
-        g = QGroupBox("Cosa stampare")
+        g = QGroupBox(T("Cosa stampare"))
         pl = QVBoxLayout(g)
         self.parts = {}
         for k, text in report.PARTS.items():
-            self.parts[k] = QCheckBox(text)
+            self.parts[k] = QCheckBox(T(text))
             self.parts[k].setChecked(k in saved.get("parts", report.PARTS))
             pl.addWidget(self.parts[k])
         right.addWidget(g)
         right.addStretch()
         cols.addLayout(right, 1)
-        note = QLabel("Oltre i 5 giorni gli orari possono spostarsi: ristampa con TLE aggiornati.")
+        note = QLabel(T("Oltre i 5 giorni gli orari possono spostarsi: ristampa con TLE aggiornati."))
         note.setStyleSheet(f"color: {MUTED};")
         lay.addWidget(note)
         b = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        b.button(QDialogButtonBox.Save).setText("Crea PDF…")
-        b.button(QDialogButtonBox.Cancel).setText("Annulla")
+        b.button(QDialogButtonBox.Save).setText(T("Crea PDF…"))
+        b.button(QDialogButtonBox.Cancel).setText(T("Annulla"))
         b.accepted.connect(self.confirm)
         b.rejected.connect(self.reject)
         lay.addWidget(b)
@@ -574,15 +590,16 @@ class PrintDialog(QDialog):
 
     def confirm(self):
         if not self.chosen():
-            QMessageBox.warning(self, "PDF", "Seleziona almeno un satellite.")
+            QMessageBox.warning(self, "PDF", T("Seleziona almeno un satellite."))
         elif self.h0.value() == self.h1.value():
-            QMessageBox.warning(self, "PDF", "L'ora di inizio e quella di fine coincidono.")
+            QMessageBox.warning(self, "PDF", T("L'ora di inizio e quella di fine coincidono."))
         else:
             self.accept()
 
     def choices(self):
         """Scelte da ricordare per la volta successiva."""
-        return {"off": [it.data(Qt.UserRole) for it in self.items() if it.checkState() != Qt.Checked],
+        return {"on": [s.norad for s in self.chosen()],
+                "off": [it.data(Qt.UserRole) for it in self.items() if it.checkState() != Qt.Checked],
                 "first": self.first.currentIndex(), "days": self.days.value(), "quality": self.quality.currentIndex(),
                 "h0": self.h0.value(), "h1": self.h1.value(), "clashes": self.clashes.isChecked(),
                 "parts": [k for k, c in self.parts.items() if c.isChecked()]}
@@ -618,6 +635,7 @@ class Main(QMainWindow):
     def __init__(self, autoload=True):
         super().__init__()
         self.cfg = core.load_config()
+        i18n.set_lang(self.cfg["lang"])
         self.sats, self.passes, self.shown, self.selected = [], [], [], None
         self.terrain, self.alerted, self.thread, self.pending = np.zeros(180), set(), None, None
         self.last_load = 0
@@ -626,39 +644,39 @@ class Main(QMainWindow):
         self.title, self.clock, self.next = QLabel(), QLabel(), QLabel("…")
         self.title.setStyleSheet("font-size: 20px; font-weight: 600;")
         self.next.setStyleSheet(f"font-size: 15px; color: {AMBER};")
-        self.reload = QPushButton("Aggiorna")
+        self.reload = QPushButton(T("Aggiorna"))
         self.reload.clicked.connect(lambda: self.load(True))
         self.tle = QToolButton()
         self.tle.setText("TLE")
         self.tle.setPopupMode(QToolButton.InstantPopup)
         m = QMenu(self.tle)
-        m.addAction("Scarica TLE aggiornati", lambda: self.load(True))
-        m.addAction("Importa file TLE…", self.import_tle)
-        m.addAction("Rimuovi TLE importati", self.remove_tle)
+        m.addAction(T("Scarica TLE aggiornati"), lambda: self.load(True))
+        m.addAction(T("Importa file TLE…"), self.import_tle)
+        m.addAction(T("Rimuovi TLE importati"), self.remove_tle)
         self.tle.setMenu(m)
-        conf = QPushButton("Impostazioni")
+        conf = QPushButton(T("Impostazioni"))
         conf.clicked.connect(self.settings)
         top = QHBoxLayout()
         for w in (self.title, self.next):
             top.addWidget(w)
             top.addSpacing(16)
         top.addStretch()
-        self.pdf = QPushButton("Stampa PDF")
+        self.pdf = QPushButton(T("Stampa PDF"))
         self.pdf.setEnabled(False)
         self.pdf.clicked.connect(self.print_pdf)
-        about = QPushButton("Info")
+        about = QPushButton(T("Info"))
         about.clicked.connect(self.about)
         for w in (self.clock, self.reload, self.tle, self.pdf, conf, about):
             top.addWidget(w)
 
         self.quality = QComboBox()
-        self.quality.addItems(["Tutti i passaggi", "Da marginale", "Da buono", "Solo ottimi"])
+        self.quality.addItems([T("Tutti i passaggi"), T("Da marginale"), T("Da buono"), T("Solo ottimi")])
         self.quality.setCurrentIndex(2)
         self.kind = QComboBox()
-        self.kind.addItems(["Tutti i tipi"] + core.PRIORITY)
+        self.kind.addItems([T("Tutti i tipi")] + [T(x) for x in core.PRIORITY])
         self.order = QComboBox()
-        self.order.addItems(["In ordine di orario", "In ordine di priorità"])
-        self.utc = QCheckBox("Orari UTC")
+        self.order.addItems([T("In ordine di orario"), T("In ordine di priorità")])
+        self.utc = QCheckBox(T("Orari UTC"))
         self.utc.setChecked(self.cfg["utc"])
         self.utc.toggled.connect(self.toggle_utc)
         filt = QHBoxLayout()
@@ -668,43 +686,43 @@ class Main(QMainWindow):
         filt.addWidget(self.utc)
         filt.addStretch()
 
-        self.tab_pass = table(["Fra", "Satellite", "Tipo", "Qualità", "AOS", "Az", "TCA", "El max", "Az", "LOS", "Az",
-                               "Durata", "Utile da", "Utile a", "Downlink", "Uplink", "Note"])
+        self.tab_pass = table([T("Fra"), "Satellite", T("Tipo"), T("Qualità"), "AOS", "Az", "TCA", T("El max"), "Az", "LOS", "Az",
+                               T("Durata"), T("Utile da"), T("Utile a"), "Downlink", "Uplink", T("Note")])
         self.tab_pass.itemSelectionChanged.connect(self.select)
         pw = QWidget()
         pl = QVBoxLayout(pw)
         pl.addLayout(filt)
         pl.addWidget(self.tab_pass)
-        self.tab_act = table(["Satellite", "Modo", "Priorità", "Punteggio", "Sentito", "Solo telemetria",
-                              "Non sentito", "Ultimo ascolto", "Downlink", "Uplink", "Tono", "Età TLE", "Con le tue antenne"])
+        self.tab_act = table(["Satellite", T("Modo"), T("Priorità"), T("Punteggio"), T("Sentito"), T("Solo telemetria"),
+                              T("Non sentito"), T("Ultimo ascolto"), "Downlink", "Uplink", T("Tono"), T("Età TLE"), T("Con le tue antenne")])
         tabs = QTabWidget()
-        tabs.addTab(pw, "Prossimi passaggi")
-        tabs.addTab(self.tab_act, "Attività AMSAT")
-        self.tab_freq = table(["Satellite", "Downlink MHz", "Uplink MHz", "Tono", "Modo", "Baud", "Invertente",
-                               "Tuo impianto", "Descrizione"])
+        tabs.addTab(pw, T("Prossimi passaggi"))
+        tabs.addTab(self.tab_act, T("Attività AMSAT"))
+        self.tab_freq = table(["Satellite", "Downlink MHz", "Uplink MHz", T("Tono"), T("Modo"), "Baud", T("Invertente"),
+                               T("Tuo impianto"), T("Descrizione")])
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Cerca satellite, modo o frequenza…")
+        self.search.setPlaceholderText(T("Cerca satellite, modo o frequenza…"))
         self.search.textChanged.connect(self.filter_freq)
         fw = QWidget()
         fl = QVBoxLayout(fw)
         fl.addWidget(self.search)
         fl.addWidget(self.tab_freq)
-        tabs.addTab(fw, "Frequenze")
+        tabs.addTab(fw, T("Frequenze"))
 
         self.map, self.polar, self.pano = WorldMap(self), Polar(self), Panorama(self)
-        self.info = QLabel("Seleziona un passaggio")
+        self.info = QLabel(T("Seleziona un passaggio"))
         self.info.setWordWrap(True)
         self.info.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.info.setAlignment(Qt.AlignTop)
-        self.track = table(["Ora", "Azimut", "Elevazione", "Distanza km", "Downlink MHz", "Uplink MHz", "Segnale dB", "Utile"])
+        self.track = table([T("Ora"), T("Azimut"), T("Elevazione"), T("Distanza km"), "Downlink MHz", "Uplink MHz", T("Segnale dB"), T("Utile")])
         dw = QWidget()
         dl = QVBoxLayout(dw)
         dl.addWidget(self.info)
         dl.addWidget(self.track, 1)
         low = QTabWidget()
-        low.addTab(self.pano, "Orizzonte 360°")
-        low.addTab(self.polar, "Vista polare")
-        low.addTab(dw, "Dettaglio passaggio")
+        low.addTab(self.pano, T("Orizzonte 360°"))
+        low.addTab(self.polar, T("Vista polare"))
+        low.addTab(dw, T("Dettaglio passaggio"))
         right = QSplitter(Qt.Vertical)
         right.addWidget(self.map)
         right.addWidget(low)
@@ -717,8 +735,11 @@ class Main(QMainWindow):
         rl = QVBoxLayout(root)
         rl.addLayout(top)
         rl.addWidget(split, 1)
-        credit = QLabel("Stato satelliti: AMSAT, https://status.amsat.org (CC BY 4.0) · Orbite: AMSAT, CelesTrak, SatNOGS · "
-                        "Frequenze: SatNOGS DB · Terreno: Terrain Tiles (AWS) · Mappa: Natural Earth")
+        credit = QLabel(L(
+            "Stato satelliti: AMSAT, https://status.amsat.org (CC BY 4.0) · Orbite: AMSAT, CelesTrak, SatNOGS · "
+            "Frequenze: SatNOGS DB · Terreno: Terrain Tiles (AWS) · Mappa: Natural Earth",
+            "Satellite status data: AMSAT, https://status.amsat.org (CC BY 4.0) · Orbits: AMSAT, CelesTrak, SatNOGS · "
+            "Frequencies: SatNOGS DB · Terrain: Terrain Tiles (AWS) · Map: Natural Earth"))
         credit.setStyleSheet(f"color: {MUTED}; font-size: 11px;")
         rl.addWidget(credit)
         self.setCentralWidget(root)
@@ -745,11 +766,11 @@ class Main(QMainWindow):
 
     def header(self):
         c = self.cfg
-        self.setWindowTitle(f"{c['callsign']} · Passaggi satelliti")
+        self.setWindowTitle(f"{c['callsign']} · " + L("Passaggi satelliti", "Satellite passes"))
         self.title.setText(f"{c['callsign']}  ·  {c['locator']}  ·  {c['alt']:.0f} m")
 
     def map_sats(self):
-        return [s for s in self.sats if s.rec is not None and s.modes[0]["usable"]]
+        return core.active(self.cfg, self.sats)
 
     # --- caricamento
     def load(self, force):
@@ -779,9 +800,9 @@ class Main(QMainWindow):
             self.load(f)
 
     def load_failed(self, msg):
-        self.statusBar().showMessage("Errore: " + msg)
+        self.statusBar().showMessage(T("Errore: ") + msg)
         if not self.passes:
-            self.next.setText("Dati non disponibili")
+            self.next.setText(T("Dati non disponibili"))
         self.finish()
 
     def loaded(self, d):
@@ -791,13 +812,15 @@ class Main(QMainWindow):
         self.fill_freq()
         self.fill_passes()
         ages = [time.time() - s.epoch for s in self.map_sats()]
-        msg = f"Aggiornato alle {self.hhmm(time.time())} · {len(self.passes)} passaggi calcolati"
+        msg = L(f"Aggiornato alle {self.hhmm(time.time())} · {len(self.passes)} passaggi calcolati",
+                f"Updated at {self.hhmm(time.time())} · {len(self.passes)} passes computed")
         if ages:
-            msg += f" · TLE: età media {np.mean(ages) / 86400:.1f} giorni"
+            msg += L(f" · TLE: età media {np.mean(ages) / 86400:.1f} giorni",
+                     f" · TLE: average age {np.mean(ages) / 86400:.1f} days")
         if d["unmatched"]:
-            msg += " · senza orbita valida: " + ", ".join(sorted({u.split('_[')[0] for u in d["unmatched"]}))
+            msg += T(" · senza orbita valida: ") + ", ".join(sorted({u.split('_[')[0] for u in d["unmatched"]}))
         if d["warn"]:
-            msg += " · ATTENZIONE: " + "; ".join(d["warn"])
+            msg += T(" · ATTENZIONE: ") + "; ".join(d["warn"])
         self.statusBar().showMessage(msg)
         self.finish()
 
@@ -812,22 +835,22 @@ class Main(QMainWindow):
             tx = m["tx"]
             last = core.iso(m["last"]) if m["last"] else 0
             if not s.rec:
-                can = "Orbita non disponibile"
+                can = T("Orbita non disponibile")
             elif not tx:
-                can = "No: fuori da VHF/UHF"
+                can = T("No: fuori da VHF/UHF")
             elif not tx["ul"]:
-                can = "Solo ascolto"
+                can = T("Solo ascolto")
             else:
-                can = "Sì" if core.band(tx["ul"][0]) in ("V", "U") else "Solo ascolto (uplink fuori banda)"
+                can = T("Sì") if core.band(tx["ul"][0]) in ("V", "U") else T("Solo ascolto (uplink fuori banda)")
             age = (time.time() - s.epoch) / 86400 if s.rec else 1e9
-            cells = [Cell(s.name), Cell(m["mode"]), Cell(core.PRIORITY[m["prio"]], m["prio"]),
+            cells = [Cell(s.name), Cell(m["mode"]), Cell(T(core.PRIORITY[m["prio"]]), m["prio"]),
                      Cell(f"{m['score']:.1f}", m["score"], GREEN if m["score"] >= 10 else None),
                      Cell(str(m["heard"]), m["heard"]), Cell(str(m["tlm"]), m["tlm"]),
                      Cell(str(m["nothing"]), m["nothing"]),
                      Cell(self.hhmm(last, day=True) if last else "—", last),
                      Cell(mhz(tx["dl"]) if tx else "—"), Cell(mhz(tx["ul"]) if tx else "—"),
-                     Cell(tx["tone"] if tx else ""), Cell(f"{age:.1f} g" if s.rec else "—", age),
-                     Cell(can, color=None if can == "Sì" else MUTED)]
+                     Cell(T(tx["tone"]) if tx else ""), Cell(f"{age:.1f} " + L("g", "d") if s.rec else "—", age),
+                     Cell(can, color=None if can == T("Sì") else MUTED)]
             for j, c in enumerate(cells):
                 t.setItem(i, j, c)
         t.setSortingEnabled(True)
@@ -842,10 +865,10 @@ class Main(QMainWindow):
         for i, (s, x) in enumerate(rows):
             rx = core.band(x["dl"][0]) in ("V", "U")
             tx = bool(x["ul"]) and core.band(x["ul"][0]) in ("V", "U")
-            can = "Ricezione e trasmissione" if rx and tx else "Solo ricezione" if rx else "Ascolto fuori banda antenne"
+            can = T("Ricezione e trasmissione") if rx and tx else T("Solo ricezione") if rx else T("Ascolto fuori banda antenne")
             cells = [Cell(s.name), Cell(mhz(x["dl"]), x["dl"][0]), Cell(mhz(x["ul"]), x["ul"][0] if x["ul"] else 0),
-                     Cell(x["tone"] or "—", color=AMBER if x["tone"] else None), Cell(x["mode"]),
-                     Cell(f"{x['baud']:.0f}" if x["baud"] else "—", x["baud"]), Cell("sì" if x["invert"] else "—"),
+                     Cell(T(x["tone"]) or "—", color=AMBER if x["tone"] else None), Cell(x["mode"]),
+                     Cell(f"{x['baud']:.0f}" if x["baud"] else "—", x["baud"]), Cell(T("sì") if x["invert"] else "—"),
                      Cell(can, color=GREEN if rx and tx else None if rx else MUTED), Cell(x["desc"] or "")]
             for j, c in enumerate(cells):
                 t.setItem(i, j, c)
@@ -859,14 +882,17 @@ class Main(QMainWindow):
             t.setRowHidden(i, q not in " ".join(t.item(i, j).text() for j in range(t.columnCount())).lower())
 
     def about(self):
-        QMessageBox.about(self, "Info", (
-            "<h3>in3aqk_sat</h3>Previsione dei passaggi dei satelliti radioamatoriali.<br><br>"
-            "<b>Autore: IN3AQK</b> · © 2026 · licenza MIT<br>"
+        QMessageBox.about(self, T("Info"), (
+            "<h3>in3aqk_sat</h3>"
+            + L("Previsione dei passaggi dei satelliti radioamatoriali.<br><br><b>Autore: IN3AQK</b> · © 2026 · licenza MIT",
+                "Amateur radio satellite pass prediction.<br><br><b>Author: IN3AQK</b> · © 2026 · MIT license") + "<br>"
             "<a href='https://github.com/in3aqk/in3aqk_sat'>github.com/in3aqk/in3aqk_sat</a><br><br>"
-            "Stato satelliti: AMSAT, https://status.amsat.org (CC BY 4.0)<br>"
-            "Orbite: AMSAT, CelesTrak, SatNOGS<br>Frequenze: SatNOGS DB (CC BY-SA 4.0)<br>"
-            "Terreno: Terrain Tiles su AWS · Mappa: Natural Earth<br>"
-            "Interfaccia: Qt / PySide6 (LGPL v3)"))
+            + L("Stato satelliti: AMSAT, https://status.amsat.org (CC BY 4.0)<br>"
+                "Orbite: AMSAT, CelesTrak, SatNOGS<br>Frequenze: SatNOGS DB (CC BY-SA 4.0)<br>"
+                "Terreno: Terrain Tiles su AWS · Mappa: Natural Earth<br>Interfaccia: Qt / PySide6 (LGPL v3)",
+                "Satellite status data: AMSAT, https://status.amsat.org (CC BY 4.0)<br>"
+                "Orbits: AMSAT, CelesTrak, SatNOGS<br>Frequencies: SatNOGS DB (CC BY-SA 4.0)<br>"
+                "Terrain: Terrain Tiles on AWS · Map: Natural Earth<br>Interface: Qt / PySide6 (LGPL v3)")))
 
     def fill_passes(self):
         now, q, k = time.time(), self.quality.currentIndex(), self.kind.currentIndex()
@@ -881,17 +907,17 @@ class Main(QMainWindow):
         for i, p in enumerate(rows):
             tx, w, notes = p.mode["tx"], p.windows, []
             if p.sat.norad == core.ISS and p.mode["score"] <= 0:
-                notes.append("non sentita di recente")
+                notes.append(T("non sentita di recente"))
             if p.sat.norad == core.ISS:
-                notes.append("equipaggio ↓ 145.800")
+                notes.append(T("equipaggio ↓ 145.800"))
             if p.beaten_by:
-                notes.append(f"coincide con {p.beaten_by.sat.name}")
+                notes.append(T("coincide con ") + p.beaten_by.sat.name)
             if tx["tone"]:
-                notes.append("tono " + tx["tone"])
+                notes.append(T("tono ") + T(tx["tone"]))
             if p.sat.norad == 7530 and not p.sun:
-                notes.append("in ombra: AO-7 spento")
+                notes.append(T("in ombra: AO-7 spento"))
             cells = [Cell(countdown(p.aos - now)), Cell(p.sat.name, color=RED if p.prio == 0 else None),
-                     Cell(p.mode["mode"]), Cell(core.STAR_TEXT[p.stars], color=STAR_COLORS[p.stars]),
+                     Cell(p.mode["mode"]), Cell(T(core.STAR_TEXT[p.stars]), color=STAR_COLORS[p.stars]),
                      Cell(self.hhmm(p.aos, day=True)), Cell(f"{p.az[0]:.0f}°"), Cell(self.hhmm(p.tca)),
                      Cell(f"{p.el[p.imax]:.0f}°"), Cell(f"{p.az[p.imax]:.0f}°"), Cell(self.hhmm(p.los)),
                      Cell(f"{p.az[-1]:.0f}°"), Cell(dur(p.los - p.aos)),
@@ -911,7 +937,7 @@ class Main(QMainWindow):
             self.select()
         else:
             self.selected = None
-            self.info.setText("Nessun passaggio con questi filtri")
+            self.info.setText(T("Nessun passaggio con questi filtri"))
             self.track.setRowCount(0)
             self.repaint_views()
         self.tick()
@@ -924,19 +950,20 @@ class Main(QMainWindow):
         tx = p.mode["tx"]
         win = "; ".join(f"{self.hhmm(p.t[a], True)} (az {p.az[a]:.0f}°, el {p.el[a]:.0f}°) → "
                         f"{self.hhmm(p.t[b], True)} (az {p.az[b]:.0f}°, el {p.el[b]:.0f}°)"
-                        for a, b in p.windows) or "nessuno"
+                        for a, b in p.windows) or T("nessuno")
         shift = tx["dl"][0] * np.abs(p.rate).max() / core.C_KMS / 1000
-        others = "".join(f"<br>{t['desc']}: ↓ {mhz(t['dl'])} ↑ {mhz(t['ul'])} {t['tone']}"
+        others = "".join(f"<br>{t['desc']}: ↓ {mhz(t['dl'])} ↑ {mhz(t['ul'])} {T(t['tone'])}"
                          for t in p.sat.tx if t is not tx)
         self.info.setText(
-            f"<b style='font-size:16px'>{p.sat.name}</b> · {p.mode['mode']} · {core.STAR_TEXT[p.stars]} · "
+            f"<b style='font-size:16px'>{p.sat.name}</b> · {p.mode['mode']} · {T(core.STAR_TEXT[p.stars])} · "
             f"NORAD {p.sat.norad}<br>"
             f"AOS {self.hhmm(p.aos, True, True)} az {p.az[0]:.0f}° · TCA {self.hhmm(p.tca, True)} "
             f"el {p.el[p.imax]:.0f}° az {p.az[p.imax]:.0f}° · LOS {self.hhmm(p.los, True)} az {p.az[-1]:.0f}°<br>"
-            f"<b>Tratti utili:</b> {win}<br>"
-            f"<b>↓ {mhz(tx['dl'])} ↑ {mhz(tx['ul'])} MHz</b> {'· tono ' + tx['tone'] if tx['tone'] else ''}"
-            f"{' · transponder invertente' if tx['invert'] else ''} · Doppler max ±{shift:.1f} kHz · "
-            f"al TCA satellite {'al sole' if p.sun else 'in ombra'}{others}")
+            f"<b>{L('Tratti utili', 'Usable parts')}:</b> {win}<br>"
+            f"<b>↓ {mhz(tx['dl'])} ↑ {mhz(tx['ul'])} MHz</b> {'· ' + T('tono ') + T(tx['tone']) if tx['tone'] else ''}"
+            f"{L(' · transponder invertente', ' · inverting transponder') if tx['invert'] else ''} · Doppler max ±{shift:.1f} kHz · "
+            f"{L('al TCA satellite', 'satellite at TCA')} "
+            f"{L('al sole', 'sunlit') if p.sun else L('in ombra', 'in eclipse')}{others}")
         idx = range(0, len(p.t), 6)
         self.track.setRowCount(len(idx))
         mid = lambda pair: (pair[0] + pair[1]) / 2
@@ -944,7 +971,7 @@ class Main(QMainWindow):
             up = f"{core.doppler(mid(tx['ul']), p.rate[i], True) / 1e6:.4f}" if tx["ul"] else "—"
             vals = [self.hhmm(p.t[i], True), f"{p.az[i]:.0f}°", f"{p.el[i]:.0f}°", f"{p.rng[i]:.0f}",
                     f"{core.doppler(mid(tx['dl']), p.rate[i]) / 1e6:.4f}", up, f"{p.sig[i]:+.0f}",
-                    "sì" if p.ok[i] else "no"]
+                    T("sì") if p.ok[i] else T("no")]
             for j, v in enumerate(vals):
                 self.track.setItem(r, j, Cell(v, color=GREEN if p.ok[i] else MUTED))
         self.repaint_views()
@@ -956,21 +983,21 @@ class Main(QMainWindow):
     # --- orologio e avvisi
     def tick(self):
         now = time.time()
-        self.clock.setText(datetime.now().strftime("%H:%M:%S locale  ·  ")
+        self.clock.setText(datetime.now().strftime(T("%H:%M:%S locale  ·  "))
                            + datetime.now(timezone.utc).strftime("%H:%M:%S UTC  "))
         for i, p in enumerate(self.shown):
             it = self.tab_pass.item(i, 0)
             if it:
-                it.setText("terminato" if now > p.los else countdown(p.aos - now))
+                it.setText(T("terminato") if now > p.los else countdown(p.aos - now))
         good = [p for p in self.passes if p.stars >= self.cfg["alert_stars"] and p.windows and not p.beaten_by]
         nxt = next((p for p in sorted(good, key=lambda p: p.t[p.windows[0][0]])
                     if p.t[p.windows[-1][1]] > now), None)
         if nxt:
             a = nxt.windows[0][0]
-            self.next.setText(f"Prossimo: {nxt.sat.name} {nxt.mode['mode']} · {countdown(nxt.t[a] - now)} · "
-                              f"punta a {nxt.az[a]:.0f}°")
+            self.next.setText(f"{L('Prossimo', 'Next')}: {nxt.sat.name} {nxt.mode['mode']} · {countdown(nxt.t[a] - now)} · "
+                              f"{L('punta a', 'point to')} {nxt.az[a]:.0f}°")
         elif self.passes:
-            self.next.setText("Nessun passaggio consigliato nel periodo")
+            self.next.setText(T("Nessun passaggio consigliato nel periodo"))
         for p in good:
             a = p.windows[0][0]
             left, key = p.t[a] - now, (p.sat.norad, round(p.tca / 600))
@@ -978,8 +1005,9 @@ class Main(QMainWindow):
                 self.alerted |= {key, (key[0], key[1] - 1), (key[0], key[1] + 1)}
                 QApplication.beep()
                 self.tray.showMessage(
-                    f"{p.sat.name} {p.mode['mode']} fra {countdown(left)}",
-                    f"Dalle {self.hhmm(p.t[a])}, punta a {p.az[a]:.0f}°, el max {p.el[p.imax]:.0f}°\n"
+                    f"{p.sat.name} {p.mode['mode']} {L('fra', 'in')} {countdown(left)}",
+                    L(f"Dalle {self.hhmm(p.t[a])}, punta a {p.az[a]:.0f}°, el max {p.el[p.imax]:.0f}°\n",
+                      f"From {self.hhmm(p.t[a])}, point to {p.az[a]:.0f}°, max el {p.el[p.imax]:.0f}°\n") +
                     f"↓ {mhz(p.mode['tx']['dl'])}  ↑ {mhz(p.mode['tx']['ul'])}")
         if int(now) % 5 == 0:
             self.repaint_views()
@@ -996,13 +1024,22 @@ class Main(QMainWindow):
     def settings(self):
         d = Settings(self.cfg, self)
         if d.exec():
+            changed = d.cfg["lang"] != self.cfg["lang"]
             self.cfg = d.cfg
             core.save_config(self.cfg)
+            if changed:               # la finestra si ricrea nella nuova lingua
+                i18n.set_lang(self.cfg["lang"])
+                self.successor = QApplication.instance().main = Main()
+                self.successor.setGeometry(self.geometry())
+                self.successor.show()
+                self.close()
+                return
             self.header()
             self.load(False)
 
     def print_pdf(self):
-        d = PrintDialog([s for s in self.map_sats() if s.score > 0 or s.norad == core.ISS], self.cfg.get("pdf"), self)
+        d = PrintDialog([s for s in self.sats if s.rec is not None and s.modes[0]["usable"]
+                         and (s.score > 0 or s.norad == core.ISS)], self.map_sats(), self.cfg.get("pdf"), self)
         if not d.exec():
             return
         c = self.cfg["pdf"] = d.choices()
@@ -1010,35 +1047,36 @@ class Main(QMainWindow):
         day = datetime.now().strftime("%Y-%m-%d")
         folder = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)
         name, _ = QFileDialog.getSaveFileName(
-            self, "Salva PDF", f"{folder}/passaggi_{self.cfg['callsign'].replace('/', '-')}_{day}.pdf", "PDF (*.pdf)")
+            self, T("Salva PDF"), f"{folder}/{L('passaggi', 'passes')}_{self.cfg['callsign'].replace('/', '-')}_{day}.pdf", "PDF (*.pdf)")
         if not name:
             return
         try:
             n = report.write_pdf(name, self.cfg, d.chosen(), self.terrain, c["first"], c["days"], c["quality"],
                                  c["clashes"], self.utc.isChecked(), c["parts"], (c["h0"], c["h1"]))
         except OSError as e:
-            QMessageBox.warning(self, "PDF", f"PDF non creato: {e}")
+            QMessageBox.warning(self, "PDF", L(f"PDF non creato: {e}", f"PDF not created: {e}"))
             return
-        self.statusBar().showMessage(f"PDF creato con {n} passaggi: {name}")
+        self.statusBar().showMessage(L(f"PDF creato con {n} passaggi: {name}", f"PDF created with {n} passes: {name}"))
         QDesktopServices.openUrl(QUrl.fromLocalFile(name))
 
     def import_tle(self):
-        name, _ = QFileDialog.getOpenFileName(self, "Importa TLE", "", "TLE (*.txt *.tle);;Tutti i file (*)")
+        name, _ = QFileDialog.getOpenFileName(self, T("Importa TLE"), "", T("TLE (*.txt *.tle);;Tutti i file (*)"))
         if not name:
             return
         try:
             text = open(name, encoding="utf8", errors="replace").read()
             n = len(core.parse_tle(text))
         except (OSError, ValueError) as e:
-            QMessageBox.warning(self, "TLE", f"File non leggibile: {e}")
+            QMessageBox.warning(self, "TLE", L(f"File non leggibile: {e}", f"Cannot read the file: {e}"))
             return
         if not n:
-            QMessageBox.warning(self, "TLE", "Nessun TLE valido nel file.")
+            QMessageBox.warning(self, "TLE", T("Nessun TLE valido nel file."))
             return
         core.CACHE.mkdir(exist_ok=True)
         core.USER_TLE.write_text(text, encoding="utf8")
-        QMessageBox.information(self, "TLE", f"{n} satelliti importati. Per ognuno viene usata l'orbita più recente "
-                                "tra il file e le fonti in rete.")
+        QMessageBox.information(self, "TLE", L(
+            f"{n} satelliti importati. Per ognuno viene usata l'orbita più recente tra il file e le fonti in rete.",
+            f"{n} satellites imported. For each one the most recent orbit is used, from the file or the network."))
         self.load(False)
 
     def remove_tle(self):
@@ -1047,6 +1085,7 @@ class Main(QMainWindow):
 
     def closeEvent(self, e):
         self.timer.stop()
+        self.tray.hide()
         if self.thread:
             self.thread.quit()
             self.thread.wait(30000)
@@ -1084,6 +1123,6 @@ if __name__ == "__main__":
     if "--selftest" in sys.argv:
         selftest(app)
         sys.exit(0)
-    w = Main()
+    app.main = w = Main()
     w.show()
     sys.exit(app.exec())

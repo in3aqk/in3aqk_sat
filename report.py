@@ -5,7 +5,11 @@ from PySide6.QtCore import QMarginsF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPageLayout, QPageSize, QPainter, QPdfWriter
 
 import core
+from i18n import L, T
 
+DAYS_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+             "November", "December"]
 DAYS = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
 MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
           "ottobre", "novembre", "dicembre"]
@@ -41,11 +45,11 @@ class Printer:
         self.out.setResolution(144)
         self.out.setPageLayout(QPageLayout(QPageSize(QPageSize.A4), QPageLayout.Landscape,
                                            QMarginsF(9, 9, 9, 9), QPageLayout.Millimeter))
-        self.out.setTitle(f"{cfg['callsign']} passaggi satelliti")
+        self.out.setTitle(f"{cfg['callsign']} " + L("passaggi satelliti", "satellite passes"))
         self.out.setCreator("in3aqk_sat")
         self.p = QPainter(self.out)
         if not self.p.isActive():
-            raise OSError("impossibile scrivere il file PDF")
+            raise OSError(T("impossibile scrivere il file PDF"))
         self.w, self.h = self.out.width(), self.out.height() - self.FOOT
         self.y, self.page = 0, 1
         self.made = datetime.now().strftime("%d/%m/%Y %H:%M")
@@ -69,9 +73,11 @@ class Printer:
 
     def footer(self):
         r = QRectF(0, self.h + 6, self.w, self.FOOT - 6)
-        self.text(r, f"in3aqk_sat · creato il {self.made} · satelliti: AMSAT, https://status.amsat.org (CC BY 4.0) · "
-                  "frequenze: SatNOGS DB (CC BY-SA 4.0)", 6.5, color="#555555")
-        self.text(r, f"pagina {self.page}", 6.5, color="#555555", flags=Qt.AlignRight | Qt.AlignVCenter)
+        self.text(r, f"in3aqk_sat · {self.made} · " + L(
+            "satelliti: AMSAT, https://status.amsat.org (CC BY 4.0) · frequenze: SatNOGS DB (CC BY-SA 4.0)",
+            "Satellite status data: AMSAT, https://status.amsat.org (CC BY 4.0) · "
+            "frequencies: SatNOGS DB (CC BY-SA 4.0)"), 6.5, color="#555555")
+        self.text(r, f"{L('pagina', 'page')} {self.page}", 6.5, color="#555555", flags=Qt.AlignRight | Qt.AlignVCenter)
 
     def new_page(self):
         self.footer()
@@ -122,26 +128,26 @@ class Printer:
 def pass_row(p, parts, hm):
     tx, w, notes = p.mode["tx"], p.windows, []
     if p.sat.norad == core.ISS:
-        notes.append("equipaggio 145.800")
+        notes.append(T("equipaggio 145.800"))
         if p.mode["score"] <= 0:
-            notes.append("non sentita di recente")
+            notes.append(T("non sentita di recente"))
     if p.sat.norad == 7530 and not p.sun:
-        notes.append("in ombra: spento")
+        notes.append(T("in ombra: spento"))
     if len(w) > 1:
-        notes.append("con interruzione")
+        notes.append(T("con interruzione"))
     if p.beaten_by:
-        notes.append("coincide con " + p.beaten_by.sat.name)
+        notes.append(T("coincide con ") + p.beaten_by.sat.name)
     length = int(p.los - p.aos)
-    row = [(p.sat.name, None, True), p.mode["mode"], (core.STAR_TEXT[p.stars], COLORS[p.stars], True),
+    row = [(p.sat.name, None, True), p.mode["mode"], (T(core.STAR_TEXT[p.stars]), COLORS[p.stars], True),
            hm(p.aos), f"{p.az[0]:.0f}°", hm(p.tca), f"{p.el[p.imax]:.0f}°", f"{p.az[p.imax]:.0f}°",
            hm(p.los), f"{p.az[-1]:.0f}°", f"{length // 60}:{length % 60:02d}"]
     if "useful" in parts:
         for i in ((w[0][0], w[-1][1]) if w else (None, None)):
-            row.append("—" if i is None else (f"{hm(p.t[i], True)} a {p.az[i]:.0f}°", None, True))
+            row.append("—" if i is None else (f"{hm(p.t[i], True)} {L('a', 'at')} {p.az[i]:.0f}°", None, True))
     if "freq" in parts:
         row += [mhz(tx["dl"]), mhz(tx["ul"])]
     if "tone" in parts:
-        row.append(tx["tone"].split(" (")[0] or "—")
+        row.append(T(tx["tone"]).split(" (")[0] or "—")
     if "doppler" in parts:
         row.append(f"±{tx['dl'][0] * abs(p.rate).max() / core.C_KMS / 1000:.1f} kHz")
     if "notes" in parts:
@@ -150,14 +156,14 @@ def pass_row(p, parts, hm):
 
 
 def pass_head(parts):
-    h = ["Satellite", "Modo", "Qualità", "AOS", "Az", "TCA", "El max", "Az", "LOS", "Az", "Durata"]
-    h += ["Utile da", "Utile a"] if "useful" in parts else []
+    h = ["Satellite", T("Modo"), T("Qualità"), "AOS", "Az", "TCA", T("El max"), "Az", "LOS", "Az", T("Durata")]
+    h += [T("Utile da"), T("Utile a")] if "useful" in parts else []
     h += ["Downlink", "Uplink"] if "freq" in parts else []
-    h += [n for k, n in (("tone", "Tono"), ("doppler", "Doppler"), ("notes", "Note")) if k in parts]
+    h += [n for k, n in (("tone", T("Tono")), ("doppler", "Doppler"), ("notes", T("Note"))) if k in parts]
     return h
 
 
-def write_pdf(path, cfg, sats, terrain, first_offset=1, days=3, min_stars=2, clashes=True, utc=False,
+def write_pdf(path, cfg, sats, terrain, first_offset=1, days=3, min_stars=2, clashes=False, utc=False,
               parts=tuple(PARTS), hours=(0, 24)):
     """Crea il PDF con i satelliti indicati e restituisce il numero di passaggi stampati."""
     tz = timezone.utc if utc else None
@@ -173,31 +179,32 @@ def write_pdf(path, cfg, sats, terrain, first_offset=1, days=3, min_stars=2, cla
     passes = [p for p in passes if starts[0] <= p.aos < starts[-1] and p.stars >= min_stars and in_hours(p)
               and (clashes or not p.beaten_by)]
     pr = Printer(path, cfg)
-    pr.line(f"{cfg['callsign']} · passaggi satelliti", 13, True, 34)
-    pr.line(f"{cfg['locator']} · {cfg['lat']:.4f}, {cfg['lon']:.4f} · {cfg['alt']:.0f} m · orari "
-            f"{'UTC' if utc else 'locali'}"
-            + (f" · AOS tra le {hours[0]:02d} e le {hours[1]:02d}" if hours != (0, 24) else "")
-            + (" · in grigio chi coincide con un passaggio più importante" if clashes else ""), color="#555555")
+    pr.line(f"{cfg['callsign']} · " + L("passaggi satelliti", "satellite passes"), 13, True, 34)
+    pr.line(f"{cfg['locator']} · {cfg['lat']:.4f}, {cfg['lon']:.4f} · {cfg['alt']:.0f} m · "
+            + (L("orari UTC", "UTC times") if utc else L("orari locali", "local times"))
+            + (f" · AOS {hours[0]:02d}:00–{hours[1]:02d}:00" if hours != (0, 24) else "")
+            + (T(" · in grigio chi coincide con un passaggio più importante") if clashes else ""), color="#555555")
     for n, (a, b) in enumerate(zip(starts, starts[1:])):
         d = datetime.fromtimestamp(a, tz)
         rows = [(pass_row(p, parts, hm), bool(p.beaten_by)) for p in passes if a <= p.aos < b]
         if n and pr.y + 34 + 22 + 20 * len(rows) > pr.h:      # un giorno nuovo inizia su pagina nuova se non ci sta
             pr.new_page()
-        pr.line(f"{DAYS[d.weekday()].capitalize()} {d.day} {MONTHS[d.month - 1]} {d.year} · {len(rows)} passaggi",
+        pr.line(L(f"{DAYS[d.weekday()].capitalize()} {d.day} {MONTHS[d.month - 1]} {d.year} · {len(rows)} passaggi",
+                  f"{DAYS_EN[d.weekday()]} {d.day} {MONTHS_EN[d.month - 1]} {d.year} · {len(rows)} passes"),
                 10, True, 34)
         if rows:
             pr.table(pass_head(parts), rows)
         else:
-            pr.line("Nessun passaggio con questi criteri.")
+            pr.line(T("Nessun passaggio con questi criteri."))
     if "table" in parts:
         pr.new_page()
-        pr.line("Frequenze dei satelliti (MHz)", 10, True, 34)
+        pr.line(T("Frequenze dei satelliti (MHz)"), 10, True, 34)
         shown = {p.sat.norad for p in passes}
-        rows = [([(s.name, None, True), mhz(x["dl"]), mhz(x["ul"]), x["tone"] or "—", x["mode"],
-                  f"{x['baud']:.0f}" if x["baud"] else "—", "sì" if x["invert"] else "—", x["desc"] or ""], False)
+        rows = [([(s.name, None, True), mhz(x["dl"]), mhz(x["ul"]), T(x["tone"]) or "—", x["mode"],
+                  f"{x['baud']:.0f}" if x["baud"] else "—", T("sì") if x["invert"] else "—", x["desc"] or ""], False)
                 for s in sorted(sats, key=lambda s: (s.modes[0]["prio"], s.name)) if s.norad in shown
                 for x in sorted(s.tx, key=lambda x: (x["ul"] is None, x["dl"][0]))]
         if rows:
-            pr.table(["Satellite", "Downlink", "Uplink", "Tono", "Modo", "Baud", "Invertente", "Descrizione"], rows)
+            pr.table(["Satellite", "Downlink", "Uplink", T("Tono"), T("Modo"), "Baud", T("Invertente"), T("Descrizione")], rows)
     pr.close()
     return len(passes)

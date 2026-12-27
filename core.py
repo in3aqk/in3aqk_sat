@@ -18,6 +18,8 @@ import numpy as np
 from sgp4 import omm
 from sgp4.api import Satrec, SatrecArray
 
+from i18n import L, T
+
 BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 
@@ -55,6 +57,7 @@ SECTORS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
 AUTO, YES, NO = "auto", "ricevo", "non ricevo"
 
 DEFAULTS = {
+    "lang": "en",
     "callsign": "IN3AQK",
     "locator": "JN56OO",
     "lat": 46.5848, "lon": 11.2027, "alt": 283.0,
@@ -65,6 +68,7 @@ DEFAULTS = {
     "open_bonus": 5.0,          # gradi sotto il profilo dei monti accettati nei settori "ricevo"
     "blocked_el": 45.0,         # sotto questa quota i settori "non ricevo" sono chiusi
     "hours": 48, "days": 3,
+    "min_heard": 10,            # ascolti confermati nel periodo per considerare attivo un satellite
     "lead_min": 10, "alert_stars": 2, "utc": False,
     "tle_url": "",              # fonte TLE aggiuntiva, facoltativa
 }
@@ -88,7 +92,7 @@ def locator_to_latlon(loc):
     """Centro del quadratino a 4 o 6 caratteri."""
     loc = loc.strip().upper()
     if not re.fullmatch(r"[A-R]{2}\d\d([A-X]{2})?", loc):
-        raise ValueError("Locatore non valido")
+        raise ValueError(T("Locatore non valido"))
     v = [ord(c) - 65 if c.isalpha() else int(c) for c in loc]
     lon, lat = v[0] * 20 - 180 + v[2] * 2, v[1] * 10 - 90 + v[3]
     if len(v) == 6:
@@ -121,7 +125,7 @@ def cached_json(name, url, max_age, warnings, force=False, min_age=300):
             f.write_bytes(raw)
             return d
         except (OSError, ValueError) as e:
-            what = f"copia di {age / 3600:.0f} h fa" if f.exists() else "dato mancante"
+            what = L(f"copia di {age / 3600:.0f} h fa", f"copy from {age / 3600:.0f} h ago") if f.exists() else T("dato mancante")
             warnings.append(f"{name}: {what} ({e})")
     return json.loads(f.read_text(encoding="utf8")) if f.exists() else None
 
@@ -225,7 +229,7 @@ def load_orbits(catalog_ids, warnings, force=False, tle_url=""):
         try:
             texts.append(fetch(tle_url).decode(errors="replace"))
         except (OSError, ValueError) as e:
-            warnings.append(f"TLE aggiuntivi: {e}")
+            warnings.append(L(f"TLE aggiuntivi: {e}", f"Extra TLEs: {e}"))
     for nid, epoch, rec, name in (x for t in texts for x in parse_tle(t)):
         add(nid, epoch, rec, aliases(name))
     add_gp(cached_json("gp_amsat.json", URL_GP_AMSAT, 6 * 3600, warnings, force))
@@ -314,7 +318,7 @@ def load_satellites(cfg, warnings, force=False):
     summary = cached_json(f"amsat_summary_{hours}.json", URL_SUMMARY.format(hours), 900, warnings, force)
     catalog = cached_json("amsat_catalog.json", URL_CATALOG, 86400, warnings)
     if not summary or not catalog:
-        raise RuntimeError("Dati AMSAT non disponibili: " + "; ".join(warnings))
+        raise RuntimeError(T("Dati AMSAT non disponibili: ") + "; ".join(warnings))
     ids = {c["name"]: c["norad_cat_id"] for c in catalog["data"]}
     reported = {s["name"] for s in summary["data"]}
     orbits = load_orbits({ids[n] for n in reported if ids.get(n)} | {ISS}, warnings, force, cfg["tle_url"])
@@ -438,7 +442,8 @@ def terrain_horizon(lat, lon, alt, progress=None):
     tiles = sorted(set(zip(zoom.ravel().tolist(), (px // 256).ravel().tolist(),
                            (py // 256).ravel().tolist())))
     if progress:
-        progress(f"Profilo delle montagne: scarico {len(tiles)} riquadri…")
+        progress(L(f"Profilo delle montagne: scarico {len(tiles)} riquadri…",
+                   f"Mountain profile: downloading {len(tiles)} tiles…"))
 
     def get(t):
         a = np.asarray(Image.open(io.BytesIO(fetch(URL_DEM.format(*t)))).convert("RGB")).astype(float)
@@ -531,6 +536,12 @@ class Pass:
     @property
     def prio(self):
         return self.mode["prio"]
+
+
+def active(cfg, sats):
+    """Satelliti da seguire: sentiti abbastanza volte nel periodo, piu' la ISS sempre."""
+    return [s for s in sats if s.rec is not None and s.modes[0]["usable"]
+            and (s.norad == ISS or s.modes[0]["heard"] >= max(cfg["min_heard"], 1))]
 
 
 def find_passes(cfg, sats, terrain, start, hours):
