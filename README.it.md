@@ -1,3 +1,5 @@
+<img src="data/icon.png" width="96" align="right" alt="">
+
 # in3aqk_sat
 
 Previsione dei passaggi dei satelliti radioamatoriali davvero attivi, calcolata per una stazione in valle

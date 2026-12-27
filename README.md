@@ -1,3 +1,5 @@
+<img src="data/icon.png" width="96" align="right" alt="">
+
 # in3aqk_sat
 
 Pass prediction for the amateur radio satellites that are actually active, computed for a station in a valley

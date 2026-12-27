@@ -7,6 +7,9 @@ rm -rf "$R"
 mkdir -p "$R/DEBIAN" "$R/opt" "$R/usr/bin" "$R/usr/share/applications"
 cp -r dist/in3aqk_sat "$R/opt/in3aqk_sat"
 ln -s /opt/in3aqk_sat/in3aqk_sat "$R/usr/bin/in3aqk_sat"
+I="$R/usr/share/icons/hicolor/512x512/apps"
+mkdir -p "$I"
+cp data/icon.png "$I/in3aqk_sat.png"
 cat > "$R/usr/share/applications/in3aqk_sat.desktop" <<D
 [Desktop Entry]
 Type=Application
@@ -14,6 +17,7 @@ Name=IN3AQK Sat
 Comment=Amateur radio satellite pass prediction
 Comment[it]=Previsione passaggi satelliti radioamatoriali
 Exec=/opt/in3aqk_sat/in3aqk_sat
+Icon=in3aqk_sat
 Terminal=false
 Categories=HamRadio;Science;
 D

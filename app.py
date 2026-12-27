@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 from PySide6.QtCore import QObject, QPointF, QRectF, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
     QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
@@ -832,13 +832,9 @@ class Main(QMainWindow):
         rl.addWidget(credit)
         self.setCentralWidget(root)
 
-        px = QPixmap(64, 64)
-        px.fill(Qt.transparent)
-        q = QPainter(px)
-        q.setBrush(QColor(BLUE))
-        q.drawEllipse(12, 12, 40, 40)
-        q.end()
-        self.tray = QSystemTrayIcon(QIcon(px), self)
+        icon = QIcon(str(core.DATA / "icon.png"))
+        self.setWindowIcon(icon)
+        self.tray = QSystemTrayIcon(icon, self)
         self.tray.show()
         self.header()
         self.timer = QTimer(self)
@@ -1229,6 +1225,7 @@ def selftest(app):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    app.setDesktopFileName("in3aqk_sat")     # su Linux collega la finestra alla sua icona
     app.setStyle("Fusion")
     app.setStyleSheet(STYLE)
     if "--selftest" in sys.argv:

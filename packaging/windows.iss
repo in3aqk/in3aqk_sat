@@ -17,6 +17,13 @@ OutputBaseFilename=in3aqk_sat-{#MyAppVersion}-windows-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=icon.ico
+WizardImageFile=wizard.bmp
+WizardSmallImageFile=wizard-small.bmp
+DisableWelcomePage=no
+UninstallDisplayIcon={app}\in3aqk_sat.exe
+UninstallDisplayName=IN3AQK Sat
+LicenseFile=..\LICENSE
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
