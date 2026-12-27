@@ -25,7 +25,8 @@ L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteri
 - Elenca i passaggi con AOS, TCA, LOS, azimut, elevazione massima, durata, frequenze, tono e Doppler, e avvisa in anticipo.
 - L'elenco mostra solo l'essenziale: un clic sul passaggio apre la finestra con tutti i dettagli.
 - Per ogni satellite mostra tutte le frequenze: downlink, uplink, tono, modo, baud.
-- Priorità: ISS, lineari SSB, digitali, FM. Chi coincide con un passaggio più importante appare in grigio.
+- Priorità: ISS, poi il verso preferito, poi lineari SSB, digitali, FM. Di partenza vengono prima i satelliti con uplink UHF e downlink VHF (U/v),
+  perché trasmettere in 144 MHz spesso disturba la ricezione in 435 MHz; si cambia nelle *Impostazioni*. Chi coincide con un passaggio più importante appare in grigio.
 - Stampa in PDF i passaggi dei giorni successivi (A4 orizzontale, da 1 a 10 giorni), scegliendo satelliti,
   tipi, qualità, fascia oraria e dati da stampare: frequenze, toni, Doppler, note.
 - Mostra la mappa mondiale e l'orizzonte a 360° con i monti e l'elevazione minima del satellite in ogni direzione.
@@ -42,6 +43,8 @@ L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteri
 | Ottimo | almeno 6 minuti, con buon segnale |
 | Buono | almeno 3 minuti |
 | Marginale | almeno 1 minuto |
+
+I satelliti nel verso opposto a quello preferito (di partenza V/u) perdono un livello. La ISS è esclusa dalla regola.
 
 È una stima: non considera edifici, alberi, rumore locale né polarizzazione.
 

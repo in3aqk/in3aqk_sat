@@ -450,13 +450,17 @@ class Settings(QDialog):
             w.setRange(lo, hi)
             w.setSuffix(suf)
             w.setValue(cfg[k])
+        self.link = QComboBox()
+        for k, name in core.LINKS.items():
+            self.link.addItem(T(name), k)
+        self.link.setCurrentIndex(self.link.findData(cfg["link"]))
         self.stars = QComboBox()
         self.stars.addItems([T(x) for x in core.STAR_TEXT[1:]])
         self.stars.setCurrentIndex(cfg["alert_stars"] - 1)
         self.url = QLineEdit(cfg["tle_url"])
         self.url.setPlaceholderText(T("https://… (facoltativo)"))
         for n, w in ((T("Orizzonte temporale"), self.hours), (T("Attività AMSAT ultimi"), self.days),
-                     (T("Attivo da almeno"), self.heard), (T("Avviso"), self.lead), (T("Avvisa da qualità"), self.stars), (T("Fonte TLE aggiuntiva"), self.url)):
+                     (T("Attivo da almeno"), self.heard), (T("Verso preferito"), self.link), (T("Avviso"), self.lead), (T("Avvisa da qualità"), self.stars), (T("Fonte TLE aggiuntiva"), self.url)):
             f.addRow(n, w)
         right.addWidget(g)
         right.addStretch()
@@ -546,7 +550,7 @@ class Settings(QDialog):
             gain_v=self.gv.value(), gain_u=self.gu.value(), beam_v=self.bv.value(), beam_u=self.bu.value(),
             rotor=self.rotor.currentData(), tilt=self.tilt.value(), el_max=self.elmax.value(), fixed_az=self.faz.value(),
             sectors={n: c.currentData() for n, c in self.sec.items()}, open_bonus=self.bonus.value(),
-            blocked_el=self.block.value(), hours=self.hours.value(), days=self.days.value(),
+            blocked_el=self.block.value(), link=self.link.currentData(), hours=self.hours.value(), days=self.days.value(),
             lead_min=self.lead.value(), min_heard=self.heard.value(), alert_stars=self.stars.currentIndex() + 1, tle_url=self.url.text().strip())
         self.accept()
 
@@ -579,7 +583,7 @@ class PrintDialog(QDialog):
         self.list = QListWidget()
         on, off = set(saved.get("on", [])), set(saved.get("off", []))
         on |= {s.norad for s in active} - off      # senza scelte salvate: solo i piu' attivi
-        for s in sorted(sats, key=lambda s: (s.modes[0]["prio"], -s.score)):
+        for s in sats:
             it = QListWidgetItem(f"{s.name}  ·  {s.modes[0]['mode']}  ·  ↓ {mhz(s.modes[0]['tx']['dl'])}")
             it.setData(Qt.UserRole, s.norad)
             it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
@@ -756,6 +760,8 @@ class Main(QMainWindow):
         self.quality.setCurrentIndex(2)
         self.kind = QComboBox()
         self.kind.addItems([T("Tutti i tipi")] + [T(x) for x in core.PRIORITY])
+        self.kind.addItem(T("Solo U/v"), "uv")
+        self.kind.addItem(T("Solo V/u"), "vu")
         self.order = QComboBox()
         self.order.addItems([T("In ordine di orario"), T("In ordine di priorità")])
         self.utc = QCheckBox(T("Orari UTC"))
@@ -943,7 +949,7 @@ class Main(QMainWindow):
         t = self.tab_freq
         t.setSortingEnabled(False)
         rows = [(s, x) for s in self.sats for x in s.tx if self.everything.isChecked() or s.norad == core.ISS or s.heard]
-        rows.sort(key=lambda r: (r[0].modes[0]["prio"], r[0].name, r[1]["ul"] is None, r[1]["dl"][0]))
+        rows.sort(key=lambda r: (core.rank(self.cfg, r[0].modes[0]), r[0].name, r[1]["ul"] is None, r[1]["dl"][0]))
         t.setRowCount(len(rows))
         for i, (s, x) in enumerate(rows):
             rx = core.band(x["dl"][0]) in ("V", "U")
@@ -979,9 +985,10 @@ class Main(QMainWindow):
 
     def fill_passes(self):
         now, q, k = time.time(), self.quality.currentIndex(), self.kind.currentIndex()
-        rows = [p for p in self.passes if p.end > now and (p.stars >= q or p.sat.norad == core.ISS) and (k == 0 or p.prio == k - 1)]
+        rows = [p for p in self.passes if p.end > now and (p.stars >= q or p.sat.norad == core.ISS) and (
+            k == 0 or (core.link(p.mode["tx"]) == self.kind.currentData() if self.kind.currentData() else p.prio == k - 1))]
         if self.order.currentIndex() == 1:
-            rows.sort(key=lambda p: (p.prio, p.aos))
+            rows.sort(key=lambda p: (core.rank(self.cfg, p.mode), p.aos))
         old = self.selected and (self.selected.sat.norad, self.selected.tca)
         self.shown = rows
         t = self.tab_pass
@@ -994,6 +1001,11 @@ class Main(QMainWindow):
                      Cell(p.mode["mode"]), Cell(T(core.STAR_TEXT[p.stars]), color=STAR_COLORS[p.stars]),
                      Cell(self.hhmm(p.t[first], day=True)), Cell(f"{p.az[first]:.0f}° → {p.az[last]:.0f}°"),
                      Cell(f"{p.el[p.imax]:.0f}°"), Cell(f"{p.usable_s / 60:.0f} min" if w else "—")]
+            way = core.link(p.mode["tx"])
+            if way and self.cfg["link"] != "any":
+                cells[2].setForeground(QColor(GREEN if way == self.cfg["link"] else AMBER))
+            if way:
+                cells[2].setToolTip(T("Uplink UHF, downlink VHF") if way == "uv" else T("Uplink VHF, downlink UHF"))
             for j, c in enumerate(cells):
                 if p.beaten_by and j != 3:
                     c.setForeground(QColor(MUTED))
@@ -1022,6 +1034,8 @@ class Main(QMainWindow):
         notes = []
         if p.sat.norad == core.ISS and core.iss_note(p.mode):
             notes.append(core.iss_note(p.mode))
+        if core.against(self.cfg, p.mode):
+            notes.append(T("verso non preferito: un livello di qualità in meno"))
         if p.beaten_by:
             notes.append(T("coincide con ") + p.beaten_by.sat.name)
         if p.sat.norad == 7530 and not p.sun:
@@ -1133,7 +1147,7 @@ class Main(QMainWindow):
             self.load(False)
 
     def print_pdf(self):
-        d = PrintDialog([s for s in self.sats if s.rec is not None and s.modes[0]["usable"]
+        d = PrintDialog([s for s in sorted(self.sats, key=lambda s: (core.rank(self.cfg, s.modes[0]), -s.score)) if s.rec is not None and s.modes[0]["usable"]
                          and (self.everything.isChecked() or s.norad == core.ISS or s.heard)], self.map_sats(), self.cfg.get("pdf"), self)
         if not d.exec():
             return

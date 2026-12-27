@@ -25,7 +25,8 @@ The Windows installer is not signed: SmartScreen may show a warning (*More info 
 - Lists passes with AOS, TCA, LOS, azimuth, maximum elevation, duration, frequencies, tone and Doppler, with advance alerts.
 - The list shows only the essentials; click a pass to open a window with all its details.
 - Shows all frequencies of each satellite: downlink, uplink, tone, mode, baud rate.
-- Priority: ISS, SSB linear, digital, FM. Passes overlapping a more important one are shown in grey.
+- Priority: ISS, then the preferred link direction, then SSB linear, digital, FM. By default satellites with UHF uplink and VHF downlink (U/v) come first,
+  because transmitting on 144 MHz often disturbs reception on 435 MHz; change it in *Settings*. Passes overlapping a more important one are shown in grey.
 - Prints the passes of the next days to PDF, choosing satellites, quality, hours and data to include.
 - World map and 360° horizon with the mountains and the minimum satellite elevation in each direction.
 
@@ -41,6 +42,8 @@ The Windows installer is not signed: SmartScreen may show a warning (*More info 
 | Excellent | at least 6 minutes, with a good signal |
 | Good | at least 3 minutes |
 | Marginal | at least 1 minute |
+
+Satellites using the opposite of the preferred link direction (V/u by default) lose one level. The ISS is exempt.
 
 This is an estimate: buildings, trees, local noise and polarization are not considered.
 

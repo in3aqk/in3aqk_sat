@@ -70,6 +70,7 @@ DEFAULTS = {
     "tilt": 0.0,                # inclinazione delle antenne senza rotore di elevazione
     "el_max": 90.0,             # corsa del rotore di elevazione
     "fixed_az": 0.0,            # direzione delle antenne fisse
+    "link": "uv",               # verso preferito: vedi LINKS
     "sectors": {n: AUTO for n in SECTORS},   # auto = decide il profilo dei monti
     "open_bonus": 5.0,          # gradi sotto il profilo dei monti accettati nei settori "ricevo"
     "blocked_el": 45.0,         # sotto questa quota i settori "non ricevo" sono chiusi
@@ -267,6 +268,29 @@ def band(hz):
     return "V" if 144 <= m <= 146 else "U" if 430 <= m <= 440 else "altro"
 
 
+# in 144 si trasmette la terza armonica dentro i 435: molte stazioni si disturbano da sole la ricezione
+LINKS = {"any": "Nessuna preferenza", "uv": "Prima uplink UHF, downlink VHF (U/v)",
+         "vu": "Prima uplink VHF, downlink UHF (V/u)"}
+
+
+def link(tx):
+    """"uv" o "vu" per i modi in banda incrociata; "" per simplex, solo ascolto e altre bande."""
+    pair = (band(tx["ul"][0]), band(tx["dl"][0])) if tx and tx["ul"] else None
+    return {("U", "V"): "uv", ("V", "U"): "vu"}.get(pair, "")
+
+
+def against(cfg, mode):
+    """Verso contrario a quello preferito: vale un livello di qualita' in meno. La ISS e' esclusa dalla regola."""
+    way = link(mode["tx"])
+    return mode["prio"] != 0 and cfg["link"] != "any" and way not in ("", cfg["link"])
+
+
+def rank(cfg, mode):
+    """Ordine di importanza: ISS, verso preferito, poi SSB, digitali, FM."""
+    pref = 0 if cfg["link"] in ("any", link(mode["tx"])) else 2 if against(cfg, mode) else 1
+    return (0, 0, 0) if mode["prio"] == 0 else (1, pref, mode["prio"])
+
+
 TONES = {27607: "67.0 Hz (attivazione 74.4 Hz)", 43678: "141.3 Hz", 25544: "67.0 Hz"}
 
 
@@ -405,7 +429,7 @@ def load_satellites(cfg, warnings, force=False):
             add_iss_signals(s, int(cfg["days"]), warnings, force)
         # modo principale: per priorita', ma solo tra quelli sentiti davvero e non per un caso isolato
         top = max((m["heard"] + m["signals"] for m in s.modes if m["usable"]), default=0)
-        s.modes.sort(key=lambda a: (not a["usable"], a["heard"] + a["signals"] < max(1, top * .2), a["prio"],
+        s.modes.sort(key=lambda a: (not a["usable"], a["heard"] + a["signals"] < max(1, top * .2), rank(cfg, a),
                                     -a["heard"] - a["signals"], -a["nothing"]))
     return sorted(sats.values(), key=lambda s: -max(m["score"] for m in s.modes)), unmatched
 
@@ -658,12 +682,14 @@ def find_passes(cfg, sats, terrain, start, hours):
             peak = sig[ok].max() if ok.any() else -99
             p.stars = (3 if p.usable_s >= 360 and peak > -5 else 2 if p.usable_s >= 180
                        else 1 if p.usable_s >= 60 else 0)
+            if p.stars > 1 and against(cfg, mode):
+                p.stars -= 1
             p.sun = sunlit(sat.rec, p.tca)
             out.append(p)
     out.sort(key=lambda p: p.aos)
     # a parita' di orario prevale la priorita', poi la qualita'; conta solo chi non e' gia' scartato
     kept = []
-    for p in sorted((p for p in out if p.stars and p.windows), key=lambda p: (p.prio, -p.stars, -p.sat.score, p.aos)):
+    for p in sorted((p for p in out if p.stars and p.windows), key=lambda p: (rank(cfg, p.mode), -p.stars, -p.sat.score, p.aos)):
         a, b = p.t[p.windows[0][0]], p.t[p.windows[-1][1]]
         p.beaten_by = next((q for q in kept if q.t[q.windows[0][0]] < b and q.t[q.windows[-1][1]] > a), None)
         if p.beaten_by is None:

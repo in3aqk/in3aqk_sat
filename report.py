@@ -204,7 +204,7 @@ def write_pdf(path, cfg, sats, terrain, first_offset=1, days=3, min_stars=2, cla
         shown = {p.sat.norad for p in passes}
         rows = [([(s.name, None, True), mhz(x["dl"]), mhz(x["ul"]), T(x["tone"]) or "—", x["mode"],
                   f"{x['baud']:.0f}" if x["baud"] else "—", T("sì") if x["invert"] else "—", x["desc"] or ""], False)
-                for s in sorted(sats, key=lambda s: (s.modes[0]["prio"], s.name)) if s.norad in shown
+                for s in sorted(sats, key=lambda s: (core.rank(cfg, s.modes[0]), s.name)) if s.norad in shown
                 for x in sorted(s.tx, key=lambda x: (x["ul"] is None, x["dl"][0]))]
         if rows:
             pr.table(["Satellite", "Downlink", "Uplink", T("Tono"), T("Modo"), "Baud", T("Invertente"), T("Descrizione")], rows)

@@ -36,7 +36,13 @@ EN = {
     "Marrone: monti visti dall'antenna · linea rossa: elevazione minima del satellite":
         "Brown: mountains seen from the antenna · red line: minimum satellite elevation",
     "Passa il mouse per leggere i valori in ogni direzione": "Move the mouse to read the values in each direction",
+    "Uplink UHF, downlink VHF": "Uplink UHF, downlink VHF", "Uplink VHF, downlink UHF": "Uplink VHF, downlink UHF",
     # impostazioni
+    "Solo U/v": "U/v only", "Solo V/u": "V/u only",
+    "verso non preferito: un livello di qualità in meno": "non-preferred link: quality lowered by one level",
+    "Verso preferito": "Preferred link", "Nessuna preferenza": "No preference",
+    "Prima uplink UHF, downlink VHF (U/v)": "Uplink UHF, downlink VHF first (U/v)",
+    "Prima uplink VHF, downlink UHF (V/u)": "Uplink VHF, downlink UHF first (V/u)",
     "Impostazioni stazione": "Station settings", "Stazione": "Station", " m s.l.m.": " m a.s.l.",
     " m dal suolo": " m above ground", "Quota dal modello del terreno": "Altitude from terrain model",
     "Nominativo": "Callsign", "Locatore": "Locator", "Latitudine": "Latitude", "Longitudine": "Longitude",
