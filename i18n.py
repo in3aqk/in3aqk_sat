@@ -40,6 +40,11 @@ EN = {
     # impostazioni
     "Solo U/v": "U/v only", "Solo V/u": "V/u only",
     "verso non preferito: un livello di qualità in meno": "non-preferred link: quality lowered by one level",
+    "Accendi": "Turn on", "Accensione PC via rete (Wake-on-LAN)": "Turn on a PC over the network (Wake-on-LAN)",
+    "nome": "name", "facoltativo, es. 192.168.1.255": "optional, e.g. 192.168.1.255", "Indirizzo di rete": "Network address",
+    "Indirizzo MAC non valido: servono 12 cifre esadecimali, per esempio 01:23:45:67:89:AB":
+        "Invalid MAC address: 12 hexadecimal digits are needed, for example 01:23:45:67:89:AB",
+    "Indirizzo di rete non valido": "Invalid network address",
     "Verso preferito": "Preferred link", "Nessuna preferenza": "No preference",
     "Prima uplink UHF, downlink VHF (U/v)": "Uplink UHF, downlink VHF first (U/v)",
     "Prima uplink VHF, downlink UHF (V/u)": "Uplink VHF, downlink UHF first (V/u)",

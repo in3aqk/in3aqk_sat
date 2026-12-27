@@ -422,6 +422,18 @@ class Settings(QDialog):
         self.rotor.currentIndexChanged.connect(self.pointing)
         self.pointing()
         left.addWidget(g)
+        g = QGroupBox(T("Accensione PC via rete (Wake-on-LAN)"))
+        f = QFormLayout(g)
+        self.wname, self.wmac, self.waddr = (QLineEdit(cfg[k]) for k in ("wol_name", "wol_mac", "wol_addr"))
+        self.wname.setPlaceholderText(T("nome"))
+        self.wmac.setPlaceholderText("MAC 01:23:45:67:89:AB")
+        self.waddr.setPlaceholderText(T("facoltativo, es. 192.168.1.255"))
+        row = QHBoxLayout()
+        row.addWidget(self.wname, 1)
+        row.addWidget(self.wmac, 2)
+        f.addRow("PC", row)
+        f.addRow(T("Indirizzo di rete"), self.waddr)
+        left.addWidget(g)
         left.addStretch()
         g = QGroupBox(T("Direzioni (auto = dai monti)"))
         gr = QGridLayout(g)
@@ -541,6 +553,14 @@ class Settings(QDialog):
         if self.url.text().strip() and not self.url.text().strip().startswith(("http://", "https://")):
             QMessageBox.warning(self, "TLE", T("L'indirizzo deve iniziare con http:// o https://"))
             return
+        try:
+            if self.wmac.text().strip():
+                core.parse_mac(self.wmac.text())
+            if self.waddr.text().strip():
+                core.parse_addr(self.waddr.text())
+        except ValueError as e:
+            QMessageBox.warning(self, "Wake-on-LAN", str(e))
+            return
         moved = max(abs(self.lat.value() - self.cfg["lat"]), abs(self.lon.value() - self.cfg["lon"])) > .003
         if moved and self.alt.value() == self.cfg["alt"]:
             self.get_alt()          # nuova posizione con la quota vecchia: la ricava dal terreno
@@ -551,7 +571,8 @@ class Settings(QDialog):
             rotor=self.rotor.currentData(), tilt=self.tilt.value(), el_max=self.elmax.value(), fixed_az=self.faz.value(),
             sectors={n: c.currentData() for n, c in self.sec.items()}, open_bonus=self.bonus.value(),
             blocked_el=self.block.value(), link=self.link.currentData(), hours=self.hours.value(), days=self.days.value(),
-            lead_min=self.lead.value(), min_heard=self.heard.value(), alert_stars=self.stars.currentIndex() + 1, tle_url=self.url.text().strip())
+            lead_min=self.lead.value(), min_heard=self.heard.value(), alert_stars=self.stars.currentIndex() + 1, tle_url=self.url.text().strip(),
+            wol_name=self.wname.text().strip(), wol_mac=self.wmac.text().strip(), wol_addr=self.waddr.text().strip())
         self.accept()
 
 
@@ -752,7 +773,9 @@ class Main(QMainWindow):
         self.pdf.clicked.connect(self.print_pdf)
         about = QPushButton(T("Info"))
         about.clicked.connect(self.about)
-        for w in (self.clock, self.reload, self.tle, self.pdf, conf, about):
+        self.power = QPushButton()
+        self.power.clicked.connect(self.wake_pc)
+        for w in (self.clock, self.reload, self.tle, self.pdf, self.power, conf, about):
             top.addWidget(w)
 
         self.quality = QComboBox()
@@ -851,6 +874,8 @@ class Main(QMainWindow):
     def header(self):
         c = self.cfg
         self.setWindowTitle(f"{c['callsign']} · " + L("Passaggi satelliti", "Satellite passes"))
+        self.power.setVisible(bool(c["wol_mac"]))
+        self.power.setText(T("Accendi") + " " + (c["wol_name"] or "PC"))
         self.title.setText(f"{c['callsign']}  ·  {c['locator']}  ·  {c['alt']:.0f} m")
 
     def map_sats(self):
@@ -965,6 +990,16 @@ class Main(QMainWindow):
         q, t = self.search.text().strip().lower(), self.tab_freq
         for i in range(t.rowCount()):
             t.setRowHidden(i, q not in " ".join(t.item(i, j).text() for j in range(t.columnCount())).lower())
+
+    def wake_pc(self):
+        name = self.cfg["wol_name"] or "PC"
+        try:
+            core.wake(self.cfg["wol_mac"], self.cfg["wol_addr"])
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, name, L(f"Comando di accensione non inviato: {e}", f"Wake command not sent: {e}"))
+            return
+        self.statusBar().showMessage(L(f"Comando di accensione inviato a {name}: dovrebbe avviarsi entro un minuto (non c'è conferma)",
+                                       f"Wake command sent to {name}: it should start within a minute (no confirmation is possible)"))
 
     def about(self):
         QMessageBox.about(self, T("Info"), (

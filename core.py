@@ -4,6 +4,7 @@ import json
 import math
 import os
 import re
+import socket
 import ssl
 import sys
 import time
@@ -78,6 +79,7 @@ DEFAULTS = {
     "min_heard": 10,            # ascolti confermati nel periodo per considerare attivo un satellite
     "lead_min": 10, "alert_stars": 2, "utc": False,
     "tle_url": "",              # fonte TLE aggiuntiva, facoltativa
+    "wol_name": "", "wol_mac": "", "wol_addr": "",   # PC da accendere via rete; indirizzo facoltativo
 }
 
 
@@ -556,6 +558,40 @@ def effective_horizon(cfg, terrain):
         elif rule == NO:
             out[i] = max(out[i], cfg["blocked_el"])
     return out
+
+
+# ---------------------------------------------------------------- accensione del PC via rete
+def parse_mac(text):
+    h = re.sub(r"[\s:.\-]", "", text)
+    if not re.fullmatch(r"[0-9A-Fa-f]{12}", h):
+        raise ValueError(T("Indirizzo MAC non valido: servono 12 cifre esadecimali, per esempio 01:23:45:67:89:AB"))
+    return bytes.fromhex(h)
+
+
+def parse_addr(text):
+    """"host" oppure "host:porta"; la porta normale del Wake-on-LAN e' 9."""
+    m = re.fullmatch(r"([\w.\-]+)(?::(\d{1,5}))?", text.strip())
+    if not m or not 0 < int(m[2] or 9) < 65536:
+        raise ValueError(T("Indirizzo di rete non valido"))
+    return m[1], int(m[2] or 9)
+
+
+def wake(mac, addr=""):
+    """Manda il "magic packet" a tutta la rete locale e, se indicato, anche a un indirizzo preciso."""
+    packet = b"\xff" * 6 + parse_mac(mac) * 16
+    targets = [("255.255.255.255", 9)] + ([parse_addr(addr)] if addr.strip() else [])
+    sent, error = 0, None
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        for t in targets:
+            try:
+                for _ in range(3):      # UDP non garantisce la consegna
+                    s.sendto(packet, t)
+                sent += 1
+            except OSError as e:
+                error = e
+    if not sent or (error and addr.strip()):
+        raise error
 
 
 # ---------------------------------------------------------------- antenne

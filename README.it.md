@@ -14,9 +14,11 @@ con antenne configurabili: rotore solo in azimut o anche in elevazione, fisse o 
 
 - **Windows**: `in3aqk_sat-…-windows-setup.exe` dalla pagina *Releases*
 - **Linux (Debian, Ubuntu, Mint)**: `sudo apt install ./in3aqk_sat-…-linux-amd64.deb`; per le altre distribuzioni c'è il `.tar.gz`
-- **macOS**: doppio clic su `avvia.command` (serve Python 3.11 o successivo); per avere una vera app: `packaging/macos.sh`, poi copiare `dist/IN3AQK Sat.app` in Applicazioni
+- **macOS**: aprire il `.dmg` dalla pagina *Releases* (`apple-silicon` per M1 e successivi, `intel` per i Mac precedenti) e trascinare *IN3AQK Sat* in Applicazioni.
+  Dal sorgente: doppio clic su `avvia.command` (serve Python 3.11 o successivo)
 
-L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteriori informazioni → Esegui comunque*).
+Gli installer non sono firmati. Su Windows SmartScreen può mostrare un avviso (*Ulteriori informazioni → Esegui comunque*). Sul Mac il primo avvio
+viene bloccato: aprire *Impostazioni di Sistema → Privacy e sicurezza* e scegliere *Apri comunque*.
 
 ## Cosa fa
 
@@ -31,6 +33,7 @@ L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteri
   perché trasmettere in 144 MHz spesso disturba la ricezione in 435 MHz; si cambia nelle *Impostazioni*. Chi coincide con un passaggio più importante appare in grigio.
 - Stampa in PDF i passaggi dei giorni successivi (A4 orizzontale, da 1 a 10 giorni), scegliendo satelliti,
   tipi, qualità, fascia oraria e dati da stampare: frequenze, toni, Doppler, note.
+- Accende un PC via rete (Wake-on-LAN): basta inserire il suo indirizzo MAC nelle *Impostazioni* e compare il pulsante.
 - Mostra la mappa mondiale e l'orizzonte a 360° con i monti e l'elevazione minima del satellite in ogni direzione.
 
 ## Come decide se un passaggio è ricevibile

@@ -13,10 +13,11 @@ with configurable antennas: azimuth only or azimuth/elevation rotator, fixed or 
 
 - **Windows**: `in3aqk_sat-…-windows-setup.exe` from the *Releases* page
 - **Linux (Debian, Ubuntu, Mint)**: `sudo apt install ./in3aqk_sat-…-linux-amd64.deb`; other distributions can use the `.tar.gz`
-- **macOS**: double click `avvia.command` (needs Python 3.11 or later); for a real app run `packaging/macos.sh`,
-  then copy `dist/IN3AQK Sat.app` to Applications
+- **macOS**: open the `.dmg` from the *Releases* page (`apple-silicon` for M1 and later, `intel` for older Macs) and drag *IN3AQK Sat* to Applications.
+  From source: double click `avvia.command` (needs Python 3.11 or later)
 
-The Windows installer is not signed: SmartScreen may show a warning (*More info → Run anyway*).
+The installers are not signed. On Windows SmartScreen may show a warning (*More info → Run anyway*). On a Mac the first start is blocked:
+go to *System Settings → Privacy & Security* and choose *Open Anyway*.
 
 ## Features
 
@@ -30,6 +31,7 @@ The Windows installer is not signed: SmartScreen may show a warning (*More info 
 - Priority: ISS, then the preferred link direction, then SSB linear, digital, FM. By default satellites with UHF uplink and VHF downlink (U/v) come first,
   because transmitting on 144 MHz often disturbs reception on 435 MHz; change it in *Settings*. Passes overlapping a more important one are shown in grey.
 - Prints the passes of the next days to PDF, choosing satellites, quality, hours and data to include.
+- Turns on a PC over the network (Wake-on-LAN): enter its MAC address in *Settings* and a button appears.
 - World map and 360° horizon with the mountains and the minimum satellite elevation in each direction.
 
 ## How a pass is judged

@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04]
+        os: [windows-latest, ubuntu-22.04, macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -29,7 +29,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libegl1 libgl1 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0
       - run: pip install -r requirements.txt pyinstaller
-      - run: pyinstaller --noconfirm --windowed --name in3aqk_sat --icon packaging/icon.ico --add-data "data:data" --collect-data certifi app.py
+      - if: runner.os != 'macOS'
+        run: pyinstaller --noconfirm --windowed --name in3aqk_sat --icon packaging/icon.ico --add-data "data:data" --collect-data certifi app.py
       - name: Installer Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -55,12 +56,23 @@ jobs:
           tar -C dist -czf "dist/in3aqk_sat-$VER-linux-x86_64.tar.gz" in3aqk_sat
           sudo apt-get install -y "./dist/in3aqk_sat-$VER-linux-amd64.deb"
           QT_QPA_PLATFORM=offscreen timeout 90 in3aqk_sat --selftest
+      - name: Immagine disco macOS e prova di installazione
+        if: runner.os == 'macOS'
+        timeout-minutes: 15
+        run: |
+          packaging/macos.sh "$VER"
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/dmg dist/*.dmg
+          ditto "/tmp/dmg/IN3AQK Sat.app" "/Applications/IN3AQK Sat.app"
+          hdiutil detach -quiet /tmp/dmg
+          codesign --verify --deep --strict "/Applications/IN3AQK Sat.app"
+          QT_QPA_PLATFORM=offscreen "/Applications/IN3AQK Sat.app/Contents/MacOS/IN3AQK Sat" --selftest
       - uses: actions/upload-artifact@v4
         with:
-          name: installer-${{ runner.os }}
+          name: installer-${{ matrix.os }}
           path: |
             dist/*.exe
             dist/*.deb
+            dist/*.dmg
             dist/*.tar.gz
           if-no-files-found: error
       - name: Pubblica nella release
@@ -70,4 +82,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes || true
           shopt -s nullglob
-          gh release upload "$GITHUB_REF_NAME" dist/*.exe dist/*.deb dist/*.tar.gz --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/*.exe dist/*.deb dist/*.tar.gz dist/*.dmg --clobber
