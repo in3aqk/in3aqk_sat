@@ -18,6 +18,8 @@ L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteri
 - Elenca i passaggi con AOS, TCA, LOS, azimut, elevazione massima, durata, frequenze, tono e Doppler, e avvisa in anticipo.
 - Per ogni satellite mostra tutte le frequenze: downlink, uplink, tono, modo, baud.
 - Priorità: ISS, lineari SSB, digitali, FM. Chi coincide con un passaggio più importante appare in grigio.
+- Stampa in PDF i passaggi dei giorni successivi (A4 orizzontale, da 1 a 10 giorni), scegliendo satelliti,
+  tipi, qualità, fascia oraria e dati da stampare: frequenze, toni, Doppler, note.
 - Mostra la mappa mondiale e l'orizzonte a 360° con i monti e l'elevazione minima del satellite in ogni direzione.
 
 ## Come decide se un passaggio è ricevibile

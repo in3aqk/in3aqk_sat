@@ -566,14 +566,13 @@ def find_passes(cfg, sats, terrain, start, hours):
             p.sun = sunlit(sat.rec, p.tca)
             out.append(p)
     out.sort(key=lambda p: p.aos)
-    good = [p for p in out if p.stars and p.windows]
-    for p in good:      # a parita' di orario prevale la priorita', poi la qualita'
+    # a parita' di orario prevale la priorita', poi la qualita'; conta solo chi non e' gia' scartato
+    kept = []
+    for p in sorted((p for p in out if p.stars and p.windows), key=lambda p: (p.prio, -p.stars, -p.sat.score, p.aos)):
         a, b = p.t[p.windows[0][0]], p.t[p.windows[-1][1]]
-        for q in good:
-            if (q.t[q.windows[0][0]] < b and q.t[q.windows[-1][1]] > a
-                    and (q.prio, -q.stars, -q.sat.score) < (p.prio, -p.stars, -p.sat.score)):
-                p.beaten_by = q
-                break
+        p.beaten_by = next((q for q in kept if q.t[q.windows[0][0]] < b and q.t[q.windows[-1][1]] > a), None)
+        if p.beaten_by is None:
+            kept.append(p)
     return out
 
 

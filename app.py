@@ -6,15 +6,16 @@ import time
 from datetime import datetime, timezone
 
 import numpy as np
-from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+from PySide6.QtCore import QObject, QPointF, QRectF, QStandardPaths, Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
-    QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QMainWindow, QMenu, QMessageBox, QPushButton, QSpinBox, QSplitter, QSystemTrayIcon, QTableWidget,
+    QFileDialog, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget,
+    QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPushButton, QSpinBox, QSplitter, QSystemTrayIcon, QTableWidget,
     QTableWidgetItem, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 import core
+import report
 
 BG, PANEL, GRID, TEXT, MUTED = "#11161d", "#19212b", "#334152", "#e6edf3", "#93a1b1"
 GREEN, AMBER, RED, BLUE, VIOLET = "#3fb950", "#e3a008", "#f0605a", "#58a6ff", "#bc8cff"
@@ -483,6 +484,110 @@ class Settings(QDialog):
         self.accept()
 
 
+class PrintDialog(QDialog):
+    def __init__(self, sats, saved, parent):
+        super().__init__(parent)
+        self.setWindowTitle("Stampa passaggi in PDF")
+        self.resize(720, 520)
+        saved = saved or {}
+        lay, cols = QVBoxLayout(self), QHBoxLayout()
+        lay.addLayout(cols, 1)
+
+        g = QGroupBox("Satelliti")
+        gl = QVBoxLayout(g)
+        pick = QHBoxLayout()
+        for text, prio in [("Tutti", None), ("Nessuno", -1)]:
+            b = QPushButton(text)
+            b.clicked.connect(lambda _=False, k=prio: self.check(lambda s: k is None))
+            pick.addWidget(b)
+        only = QComboBox()
+        only.addItems(["Solo tipo…"] + core.PRIORITY)
+        only.activated.connect(lambda i: i and self.check(lambda s: s.modes[0]["prio"] == i - 1))
+        pick.addWidget(only)
+        gl.addLayout(pick)
+        self.list = QListWidget()
+        off = set(saved.get("off", []))
+        for s in sorted(sats, key=lambda s: (s.modes[0]["prio"], -s.score)):
+            it = QListWidgetItem(f"{s.name}  ·  {s.modes[0]['mode']}  ·  ↓ {mhz(s.modes[0]['tx']['dl'])}")
+            it.setData(Qt.UserRole, s.norad)
+            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            it.setCheckState(Qt.Unchecked if s.norad in off else Qt.Checked)
+            self.list.addItem(it)
+        self.sats = {s.norad: s for s in sats}
+        gl.addWidget(self.list)
+        cols.addWidget(g, 1)
+
+        right = QVBoxLayout()
+        g = QGroupBox("Passaggi")
+        f = QFormLayout(g)
+        self.first, self.days, self.quality = QComboBox(), QSpinBox(), QComboBox()
+        self.first.addItems(["Da oggi", "Da domani"])
+        self.first.setCurrentIndex(saved.get("first", 1))
+        self.days.setRange(1, 10)
+        self.days.setValue(saved.get("days", 3))
+        self.quality.addItems(["Tutti i passaggi", "Da marginale", "Da buono", "Solo ottimi"])
+        self.quality.setCurrentIndex(saved.get("quality", 2))
+        self.h0, self.h1 = QSpinBox(), QSpinBox()
+        self.h0.setRange(0, 23)
+        self.h1.setRange(1, 24)
+        self.h0.setValue(saved.get("h0", 0))
+        self.h1.setValue(saved.get("h1", 24))
+        hl = QHBoxLayout()
+        for w in (QLabel("dalle"), self.h0, QLabel("alle"), self.h1):
+            hl.addWidget(w)
+        self.clashes = QCheckBox("Anche quelli che coincidono")
+        self.clashes.setToolTip("Passaggi contemporanei a uno più importante, stampati in grigio")
+        self.clashes.setChecked(saved.get("clashes", True))
+        for n, w in (("Inizio", self.first), ("Giorni", self.days), ("Qualità", self.quality), ("Ora AOS", hl),
+                     ("", self.clashes)):
+            f.addRow(n, w)
+        right.addWidget(g)
+        g = QGroupBox("Cosa stampare")
+        pl = QVBoxLayout(g)
+        self.parts = {}
+        for k, text in report.PARTS.items():
+            self.parts[k] = QCheckBox(text)
+            self.parts[k].setChecked(k in saved.get("parts", report.PARTS))
+            pl.addWidget(self.parts[k])
+        right.addWidget(g)
+        right.addStretch()
+        cols.addLayout(right, 1)
+        note = QLabel("Oltre i 5 giorni gli orari possono spostarsi: ristampa con TLE aggiornati.")
+        note.setStyleSheet(f"color: {MUTED};")
+        lay.addWidget(note)
+        b = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        b.button(QDialogButtonBox.Save).setText("Crea PDF…")
+        b.button(QDialogButtonBox.Cancel).setText("Annulla")
+        b.accepted.connect(self.confirm)
+        b.rejected.connect(self.reject)
+        lay.addWidget(b)
+
+    def items(self):
+        return [self.list.item(i) for i in range(self.list.count())]
+
+    def check(self, rule):
+        for it in self.items():
+            it.setCheckState(Qt.Checked if rule(self.sats[it.data(Qt.UserRole)]) else Qt.Unchecked)
+
+    def chosen(self):
+        return [self.sats[it.data(Qt.UserRole)] for it in self.items() if it.checkState() == Qt.Checked]
+
+    def confirm(self):
+        if not self.chosen():
+            QMessageBox.warning(self, "PDF", "Seleziona almeno un satellite.")
+        elif self.h0.value() == self.h1.value():
+            QMessageBox.warning(self, "PDF", "L'ora di inizio e quella di fine coincidono.")
+        else:
+            self.accept()
+
+    def choices(self):
+        """Scelte da ricordare per la volta successiva."""
+        return {"off": [it.data(Qt.UserRole) for it in self.items() if it.checkState() != Qt.Checked],
+                "first": self.first.currentIndex(), "days": self.days.value(), "quality": self.quality.currentIndex(),
+                "h0": self.h0.value(), "h1": self.h1.value(), "clashes": self.clashes.isChecked(),
+                "parts": [k for k, c in self.parts.items() if c.isChecked()]}
+
+
 # ------------------------------------------------------------------ finestra principale
 class Cell(QTableWidgetItem):
     """Cella ordinabile per valore invece che per testo."""
@@ -538,9 +643,12 @@ class Main(QMainWindow):
             top.addWidget(w)
             top.addSpacing(16)
         top.addStretch()
+        self.pdf = QPushButton("Stampa PDF")
+        self.pdf.setEnabled(False)
+        self.pdf.clicked.connect(self.print_pdf)
         about = QPushButton("Info")
         about.clicked.connect(self.about)
-        for w in (self.clock, self.reload, self.tle, conf, about):
+        for w in (self.clock, self.reload, self.tle, self.pdf, conf, about):
             top.addWidget(w)
 
         self.quality = QComboBox()
@@ -678,6 +786,7 @@ class Main(QMainWindow):
 
     def loaded(self, d):
         self.sats, self.passes, self.terrain = d["sats"], d["passes"], d["terrain"]
+        self.pdf.setEnabled(True)
         self.fill_activity()
         self.fill_freq()
         self.fill_passes()
@@ -892,6 +1001,27 @@ class Main(QMainWindow):
             self.header()
             self.load(False)
 
+    def print_pdf(self):
+        d = PrintDialog([s for s in self.map_sats() if s.score > 0 or s.norad == core.ISS], self.cfg.get("pdf"), self)
+        if not d.exec():
+            return
+        c = self.cfg["pdf"] = d.choices()
+        core.save_config(self.cfg)
+        day = datetime.now().strftime("%Y-%m-%d")
+        folder = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)
+        name, _ = QFileDialog.getSaveFileName(
+            self, "Salva PDF", f"{folder}/passaggi_{self.cfg['callsign'].replace('/', '-')}_{day}.pdf", "PDF (*.pdf)")
+        if not name:
+            return
+        try:
+            n = report.write_pdf(name, self.cfg, d.chosen(), self.terrain, c["first"], c["days"], c["quality"],
+                                 c["clashes"], self.utc.isChecked(), c["parts"], (c["h0"], c["h1"]))
+        except OSError as e:
+            QMessageBox.warning(self, "PDF", f"PDF non creato: {e}")
+            return
+        self.statusBar().showMessage(f"PDF creato con {n} passaggi: {name}")
+        QDesktopServices.openUrl(QUrl.fromLocalFile(name))
+
     def import_tle(self):
         name, _ = QFileDialog.getOpenFileName(self, "Importa TLE", "", "TLE (*.txt *.tle);;Tutti i file (*)")
         if not name:
@@ -934,6 +1064,15 @@ def selftest(app):
     rec = core.Satrec.twoline2rv(l1, l2)
     _, alt = core.subpoint(rec, [1580300000.0])[1:]
     assert 400 < alt[0] < 440, alt
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        iss = core.Sat(core.ISS, "ISS", rec)
+        tx = {"dl": (437800000, 437800000), "ul": None, "tone": "", "invert": False, "baud": 0, "mode": "FM", "desc": ""}
+        iss.modes = [{"mode": "FM", "tx": tx, "usable": True, "score": 1, "prio": 0}]
+        iss.tx = [tx]
+        pdf = core.Path(tmp) / "prova.pdf"
+        report.write_pdf(pdf, win.cfg, [iss], np.zeros(180), min_stars=0)
+        assert pdf.read_bytes().startswith(b"%PDF")
     from PIL import Image  # noqa: F401  serve al profilo dei monti
     win.close()
 
