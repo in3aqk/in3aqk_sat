@@ -658,9 +658,11 @@ class Pass:
     rate: np.ndarray     # km/s, positivo in allontanamento
     ok: np.ndarray       # sopra l'orizzonte effettivo e con segnale sufficiente
     sig: np.ndarray
+    beam: np.ndarray     # dentro il lobo a -3 dB
     mode: dict
     stars: int = 0
     usable_s: float = 0
+    beam_s: float = 0    # tempo utile dentro il lobo
     sun: bool = True
     beaten_by: object = None
 
@@ -680,6 +682,15 @@ class Pass:
             else:
                 out.append((a, b))
         return [w for w in out if w[1] - w[0] >= 3]
+
+    @property
+    def stretches(self):
+        """Intervalli utili divisi dove il satellite entra o esce dal lobo: (inizio, fine, nel lobo)."""
+        out = []
+        for a, b in self.windows:
+            cut = [a] + [i for i in range(a + 1, b) if self.beam[i] != self.beam[i - 1]] + [b]
+            out += [(i, j, bool(self.beam[i])) for i, j in zip(cut, cut[1:])]
+        return out
 
     @property
     def end(self):
@@ -722,10 +733,11 @@ def find_passes(cfg, sats, terrain, start, hours):
             t, az, e, rng, rate = t[k], az[k], e[k], rng[k], rate[k]
             sig = signal(cfg, bnd, az, e, rng)
             ok = (e >= hor[az.astype(int) % 360]) & (sig >= MIN_SIGNAL)
-            p = Pass(sat, t, az, e, rng, rate, ok, sig, mode)
-            p.usable_s = float(ok.sum() * 5)
-            peak = sig[ok].max() if ok.any() else -99
-            p.stars = (3 if p.usable_s >= 360 and peak > -5 else 2 if p.usable_s >= 180
+            inside = off_axis(cfg, az, e) <= beam(cfg, bnd) / 2
+            p = Pass(sat, t, az, e, rng, rate, ok, sig, inside, mode)
+            p.usable_s, p.beam_s = float(ok.sum() * 5), float((ok & inside).sum() * 5)
+            peak = sig[ok & inside].max(initial=-99)
+            p.stars = (3 if p.beam_s >= 360 and peak > -5 else 2 if p.usable_s >= 180
                        else 1 if p.usable_s >= 60 else 0)
             if p.stars > 1 and against(cfg, mode):
                 p.stars -= 1

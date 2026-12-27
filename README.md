@@ -44,7 +44,7 @@ go to *System Settings → Privacy & Security* and choose *Open Anyway*.
 
 | Quality | Usable time |
 |---|---|
-| Excellent | at least 6 minutes, with a good signal |
+| Excellent | at least 6 minutes inside the −3 dB beam, with a good signal |
 | Good | at least 3 minutes |
 | Marginal | at least 1 minute |
 

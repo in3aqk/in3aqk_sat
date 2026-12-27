@@ -31,10 +31,11 @@ EN = {
     "Scarico attività AMSAT, orbite e frequenze…": "Downloading AMSAT activity, orbits and frequencies…",
     "Calcolo i passaggi…": "Computing passes…",
     "Rotella: zoom · trascina: sposta · doppio clic: ripristina": "Wheel: zoom · drag: move · double click: reset",
-    "Marrone: monti · rosso: non ricevibile · verde: tratto utile":
-        "Brown: mountains · red: not workable · green: usable part",
-    "Marrone: monti visti dall'antenna · linea rossa: elevazione minima del satellite":
-        "Brown: mountains seen from the antenna · red line: minimum satellite elevation",
+    "Marrone: monti · verde: utile nel lobo · arancione: utile ma fuori lobo":
+        "Brown: mountains · green: usable in beam · amber: usable but off beam",
+    "Marrone: monti · linea rossa: elevazione minima · verde: utile nel lobo · arancione: fuori lobo":
+        "Brown: mountains · red line: minimum elevation · green: usable in beam · amber: off beam",
+    "fuori lobo": "off beam",
     "Passa il mouse per leggere i valori in ogni direzione": "Move the mouse to read the values in each direction",
     "Uplink UHF, downlink VHF": "Uplink UHF, downlink VHF", "Uplink VHF, downlink UHF": "Uplink VHF, downlink UHF",
     # impostazioni

@@ -180,8 +180,8 @@ class WorldMap(QWidget):
         if sel:
             la, lo, alt = core.subpoint(sel.sat.rec, sel.t)
             self.track(p, la, lo, QPen(QColor(MUTED), 1.5, Qt.DashLine))
-            for a, b in sel.windows:
-                self.track(p, la[a:b + 1], lo[a:b + 1], QPen(QColor(GREEN), 3.5))
+            for a, b, inside in sel.stretches:
+                self.track(p, la[a:b + 1], lo[a:b + 1], QPen(QColor(GREEN if inside else AMBER), 3.5))
         p.setFont(QFont(self.font().family(), 10))
         for s in self.win.map_sats():
             la, lo, alt = (float(v[0]) for v in core.subpoint(s.rec, now))
@@ -285,8 +285,8 @@ class Polar(HorizonBase):
             pts = [self.pt(a, e) for a, e in zip(s.az, s.el)]
             p.setPen(QPen(QColor(TEXT), 1.5, Qt.DashLine))
             p.drawPolyline(QPolygonF(pts))
-            p.setPen(QPen(QColor(GREEN), 4))
-            for a, b in s.windows:
+            for a, b, inside in s.stretches:
+                p.setPen(QPen(QColor(GREEN if inside else AMBER), 4))
                 p.drawPolyline(QPolygonF(pts[a:b + 1]))
             p.setPen(QColor(TEXT))
             p.drawText(pts[0] + QPointF(5, 5), "AOS")
@@ -302,7 +302,7 @@ class Polar(HorizonBase):
             p.drawLine(c, self.pt(self.hover, 0))
         p.drawText(QRectF(4, 0, self.width() - 8, 36), Qt.AlignLeft | Qt.TextWordWrap,
                    self.readout(self.hover) if self.hover is not None
-                   else T("Marrone: monti · rosso: non ricevibile · verde: tratto utile"))
+                   else T("Marrone: monti · verde: utile nel lobo · arancione: utile ma fuori lobo"))
 
 
 # ------------------------------------------------------------------ orizzonte: panorama
@@ -358,7 +358,7 @@ class Panorama(HorizonBase):
         if s:
             for i in range(1, len(s.t)):
                 if abs(s.az[i] - s.az[i - 1]) < 180:
-                    p.setPen(QPen(QColor(GREEN if s.ok[i] else TEXT), 4 if s.ok[i] else 1.3))
+                    p.setPen(QPen(QColor((GREEN if s.beam[i] else AMBER) if s.ok[i] else TEXT), 4 if s.ok[i] else 1.3))
                     p.drawLine(self.pt(s.az[i - 1], s.el[i - 1]), self.pt(s.az[i], s.el[i]))
         p.setPen(QColor(TEXT))
         if self.hover is not None:
@@ -366,7 +366,7 @@ class Panorama(HorizonBase):
             p.setPen(QPen(QColor(AMBER), 1))
             p.drawLine(self.pt(self.hover, 0), self.pt(self.hover, 90))
         else:
-            p.drawText(8, 16, T("Marrone: monti visti dall'antenna · linea rossa: elevazione minima del satellite"))
+            p.drawText(8, 16, T("Marrone: monti · linea rossa: elevazione minima · verde: utile nel lobo · arancione: fuori lobo"))
         p.setPen(QColor(MUTED))
         p.drawText(8, 34, T("Passa il mouse per leggere i valori in ogni direzione"))
 
@@ -1099,7 +1099,7 @@ class Main(QMainWindow):
             cells = [Cell(countdown(p.t[first] - now)), Cell(p.sat.name, color=RED if p.prio == 0 else None),
                      Cell(p.mode["mode"]), Cell(T(core.STAR_TEXT[p.stars]), color=STAR_COLORS[p.stars]),
                      Cell(self.hhmm(p.t[first], day=True)), Cell(f"{p.az[first]:.0f}° → {p.az[last]:.0f}°"),
-                     Cell(f"{p.el[p.imax]:.0f}°"), Cell(f"{p.usable_s / 60:.0f} min" if w else "—")]
+                     Cell(f"{p.el[p.imax]:.0f}°"), Cell((f"{p.usable_s / 60:.0f} min" + ("" if round(p.beam_s / 60) == round(p.usable_s / 60) else L(f", {p.beam_s / 60:.0f} nel lobo", f", {p.beam_s / 60:.0f} in beam"))) if w else "—")]
             way = core.link(p.mode["tx"])
             if way and self.cfg["link"] != "any":
                 cells[2].setForeground(QColor(GREEN if way == self.cfg["link"] else AMBER))
@@ -1171,9 +1171,9 @@ class Main(QMainWindow):
             up = f"{core.doppler(mid(tx['ul']), p.rate[i], True) / 1e6:.4f}" if tx["ul"] else "—"
             vals = [self.hhmm(p.t[i], True), f"{p.az[i]:.0f}°", f"{p.el[i]:.0f}°", f"{p.rng[i]:.0f}",
                     f"{core.doppler(mid(tx['dl']), p.rate[i]) / 1e6:.4f}", up, f"{p.sig[i]:+.0f}",
-                    T("sì") if p.ok[i] else T("no")]
+                    (T("sì") if p.beam[i] else T("fuori lobo")) if p.ok[i] else T("no")]
             for j, v in enumerate(vals):
-                self.track.setItem(r, j, Cell(v, color=GREEN if p.ok[i] else MUTED))
+                self.track.setItem(r, j, Cell(v, color=(GREEN if p.beam[i] else AMBER) if p.ok[i] else MUTED))
         self.repaint_views()
 
     def open_details(self, *_):

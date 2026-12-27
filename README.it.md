@@ -46,7 +46,7 @@ viene bloccato: aprire *Impostazioni di Sistema → Privacy e sicurezza* e scegl
 
 | Qualità | Tempo utile |
 |---|---|
-| Ottimo | almeno 6 minuti, con buon segnale |
+| Ottimo | almeno 6 minuti dentro il lobo a −3 dB, con buon segnale |
 | Buono | almeno 3 minuti |
 | Marginale | almeno 1 minuto |
 
