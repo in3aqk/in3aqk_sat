@@ -18,7 +18,7 @@ The Windows installer is not signed: SmartScreen may show a warning (*More info 
 
 - Reads the reports of the last days from [status.amsat.org](https://status.amsat.org) and follows only the satellites
   heard often enough (10 reports in 3 days by default). Telemetry-only and silent satellites are left out.
-- For the ISS it also checks the receptions of the SatNOGS network, in every mode.
+- The ISS is always listed, whatever its activity or pass quality. For it the program also checks the receptions of the SatNOGS network, in every mode.
 - Downloads orbits from AMSAT, CelesTrak and SatNOGS and uses the most recent. The **TLE** menu refreshes them or imports a file.
 - Lists passes with AOS, TCA, LOS, azimuth, maximum elevation, duration, frequencies, tone and Doppler, with advance alerts.
 - Shows all frequencies of each satellite: downlink, uplink, tone, mode, baud rate.

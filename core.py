@@ -141,7 +141,6 @@ class Sat:
     epoch: float = 0.0
     modes: list = field(default_factory=list)   # dict: mode, heard, tlm, nothing, last, score
     tx: list = field(default_factory=list)      # frequenze del satellite
-    unknown: bool = False                       # attivita' non verificabile
 
     @property
     def heard(self):
@@ -339,7 +338,6 @@ def add_iss_signals(sat, days, warnings, force):
     rows = cached_json(f"iss_satnogs_{days}.json", URL_OBS.format(ISS, now - timedelta(days=days), now), 1800,
                        warnings, force)
     if rows is None:
-        sat.unknown = True          # senza la seconda fonte non si puo' dire che sia spenta
         return
     count = {}
     for r in rows:
@@ -593,9 +591,9 @@ class Pass:
 
 
 def active(cfg, sats):
-    """Satelliti da seguire: sentiti abbastanza nel periodo; per la ISS basta una conferma in un modo qualsiasi."""
+    """Satelliti da seguire: sentiti abbastanza nel periodo. La ISS non si esclude mai."""
     return [s for s in sats if s.rec is not None and s.modes[0]["usable"]
-            and (s.unknown or s.heard >= (1 if s.norad == ISS else max(cfg["min_heard"], 1)))]
+            and (s.norad == ISS or s.heard >= max(cfg["min_heard"], 1))]
 
 
 def find_passes(cfg, sats, terrain, start, hours):
@@ -656,4 +654,4 @@ def iss_note(mode):
     if mode["signals"]:
         n = mode["signals"]
         return L(f"SatNOGS: {n} ricezioni, AMSAT: non sentita", f"SatNOGS: {n} receptions, AMSAT: not heard")
-    return L("attività non verificata", "activity not verified")
+    return L("nessuna ricezione segnalata", "no reception reported")

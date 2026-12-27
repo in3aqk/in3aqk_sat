@@ -834,7 +834,7 @@ class Main(QMainWindow):
         t = self.tab_act
         t.setSortingEnabled(False)
         rows = [(s, m) for s in self.sats for m in s.modes
-                if self.everything.isChecked() or m["heard"] + m["signals"]]
+                if self.everything.isChecked() or s.norad == core.ISS or m["heard"] + m["signals"]]
         rows.sort(key=lambda r: -r[1]["score"])
         t.setRowCount(len(rows))
         for i, (s, m) in enumerate(rows):
@@ -865,7 +865,7 @@ class Main(QMainWindow):
     def fill_freq(self):
         t = self.tab_freq
         t.setSortingEnabled(False)
-        rows = [(s, x) for s in self.sats for x in s.tx if self.everything.isChecked() or s.heard or s.unknown]
+        rows = [(s, x) for s in self.sats for x in s.tx if self.everything.isChecked() or s.norad == core.ISS or s.heard]
         rows.sort(key=lambda r: (r[0].modes[0]["prio"], r[0].name, r[1]["ul"] is None, r[1]["dl"][0]))
         t.setRowCount(len(rows))
         for i, (s, x) in enumerate(rows):
@@ -902,7 +902,7 @@ class Main(QMainWindow):
 
     def fill_passes(self):
         now, q, k = time.time(), self.quality.currentIndex(), self.kind.currentIndex()
-        rows = [p for p in self.passes if p.end > now and p.stars >= q and (k == 0 or p.prio == k - 1)]
+        rows = [p for p in self.passes if p.end > now and (p.stars >= q or p.sat.norad == core.ISS) and (k == 0 or p.prio == k - 1)]
         if self.order.currentIndex() == 1:
             rows.sort(key=lambda p: (p.prio, p.aos))
         old = self.selected and (self.selected.sat.norad, self.selected.tca)
@@ -1048,7 +1048,7 @@ class Main(QMainWindow):
 
     def print_pdf(self):
         d = PrintDialog([s for s in self.sats if s.rec is not None and s.modes[0]["usable"]
-                         and (self.everything.isChecked() or s.heard or s.unknown)], self.map_sats(), self.cfg.get("pdf"), self)
+                         and (self.everything.isChecked() or s.norad == core.ISS or s.heard)], self.map_sats(), self.cfg.get("pdf"), self)
         if not d.exec():
             return
         c = self.cfg["pdf"] = d.choices()

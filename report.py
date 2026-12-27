@@ -177,7 +177,7 @@ def write_pdf(path, cfg, sats, terrain, first_offset=1, days=3, min_stars=2, cla
         return a <= h < b if a < b else h >= a or h < b       # fascia anche a cavallo di mezzanotte
     starts = day_starts(first_offset, days, utc)
     passes = core.find_passes(cfg, sats, terrain, starts[0], (starts[-1] - starts[0]) / 3600 + 1)
-    passes = [p for p in passes if starts[0] <= p.aos < starts[-1] and p.stars >= min_stars and in_hours(p)
+    passes = [p for p in passes if starts[0] <= p.aos < starts[-1] and (p.stars >= min_stars or p.sat.norad == core.ISS) and in_hours(p)
               and p.end > time.time()          # mai stampare passaggi gia' finiti
               and (clashes or not p.beaten_by)]
     pr = Printer(path, cfg)
