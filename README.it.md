@@ -1,10 +1,12 @@
 # in3aqk_sat
 
 Previsione dei passaggi dei satelliti radioamatoriali davvero attivi, calcolata per una stazione in valle
-con antenne direttive e rotore solo in azimut. Interfaccia in PySide6 (Qt 6), in inglese e italiano
+con antenne configurabili: rotore solo in azimut o anche in elevazione, fisse o omnidirezionali. Interfaccia in PySide6 (Qt 6), in inglese e italiano
 (si cambia da *Settings → Language / Lingua*).
 
 [English version](README.md)
+
+![IN3AQK Sat](docs/main.png)
 
 ## Avvio
 
@@ -32,7 +34,8 @@ L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteri
 
 1. **Monti**: profilo calcolato dal modello del terreno fino a 80 km.
 2. **Correzioni facoltative**: di base ogni direzione è *auto* (decide il calcolo); nelle impostazioni si può forzare *ricevo* o *non ricevo*.
-3. **Antenna**: lobo stimato dal guadagno (Yagi 5 elementi VHF e 8 UHF), più l'effetto della distanza.
+3. **Antenna**: guadagno e lobo di ogni banda e tipo di puntamento, tutto in *Impostazioni*, più l'effetto della distanza.
+   Di partenza: Yagi 5 elementi VHF e 8 UHF con rotore solo in azimut. I guadagni in elenco sono valori tipici, in dBi (dBd + 2,15).
 
 | Qualità | Tempo utile |
 |---|---|

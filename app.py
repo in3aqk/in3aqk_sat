@@ -222,8 +222,12 @@ class HorizonBase(QWidget):
         return ter, core.effective_horizon(self.win.cfg, t)
 
     def beam_top(self, b):
+        """Bordo superiore del lobo, o None se non limita l'elevazione in ogni direzione."""
         c = self.win.cfg
-        return c["tilt"] + core.beamwidth(c["gain_v" if b == "V" else "gain_u"]) / 2
+        if c["rotor"] not in ("az", "azel"):
+            return None
+        top = c["tilt" if c["rotor"] == "az" else "el_max"] + core.beam(c, b) / 2
+        return top if top < 90 else None
 
     def readout(self, az):
         ter, eff = self.curves()
@@ -337,6 +341,8 @@ class Panorama(HorizonBase):
         p.drawPolyline(QPolygonF([self.pt(a, eff[a % 360]) for a in range(361)]))
         for b, col, name in (("V", BLUE, "VHF"), ("U", VIOLET, "UHF")):
             y = self.beam_top(b)
+            if y is None:
+                continue
             p.setPen(QPen(QColor(col), 1.5, Qt.DashLine))
             p.drawLine(self.pt(0, y), self.pt(360, y))
             p.drawText(self.pt(4 if b == "V" else 130, y) + QPointF(0, -4), L(f"Lobo {name} −3 dB: {y:.0f}°", f"{name} beam −3 dB: {y:.0f}°"))
@@ -370,7 +376,11 @@ class Settings(QDialog):
         super().__init__(parent)
         self.setWindowTitle(T("Impostazioni stazione"))
         self.cfg, self.busy = dict(cfg), False
-        lay = QVBoxLayout(self)
+        outer, cols = QVBoxLayout(self), QHBoxLayout()
+        outer.addLayout(cols)
+        left, right = QVBoxLayout(), QVBoxLayout()
+        cols.addLayout(left)
+        cols.addLayout(right)
         g = QGroupBox(T("Stazione"))
         f = QFormLayout(g)
         self.lang = QComboBox()
@@ -393,17 +403,27 @@ class Settings(QDialog):
         self.loc.textEdited.connect(self.from_loc)
         self.lat.valueChanged.connect(self.from_coord)
         self.lon.valueChanged.connect(self.from_coord)
-        lay.addWidget(g)
-        g = QGroupBox(T("Antenne (rotore solo in azimut)"))
-        f = QFormLayout(g)
-        self.gv = self.spin(0, 25, cfg["gain_v"], 1, " dBi")
-        self.gu = self.spin(0, 25, cfg["gain_u"], 1, " dBi")
-        self.tilt = self.spin(0, 60, cfg["tilt"], 0, "°")
-        f.addRow(T("Guadagno VHF (5 el.)"), self.gv)
-        f.addRow(T("Guadagno UHF (8 el.)"), self.gu)
+        left.addWidget(g)
+        g = QGroupBox(T("Antenne e rotore"))
+        f = self.ant = QFormLayout(g)
+        self.rotor = QComboBox()
+        for k, name in core.ROTORS.items():
+            self.rotor.addItem(T(name), k)
+        self.rotor.setCurrentIndex(self.rotor.findData(cfg["rotor"]))
+        f.addRow(T("Puntamento"), self.rotor)
+        self.gv, self.bv = self.antenna("VHF", cfg["gain_v"], cfg["beam_v"])
+        self.gu, self.bu = self.antenna("UHF", cfg["gain_u"], cfg["beam_u"])
+        self.tilt = self.spin(0, 90, cfg["tilt"], 0, "°")
+        self.elmax = self.spin(10, 90, cfg["el_max"], 0, "°")
+        self.faz = self.spin(0, 359, cfg["fixed_az"], 0, "°")
         f.addRow(T("Inclinazione fissa"), self.tilt)
-        lay.addWidget(g)
-        g = QGroupBox(T("Direzioni ricevibili (auto = calcolo dai monti)"))
+        f.addRow(T("Elevazione massima del rotore"), self.elmax)
+        f.addRow(T("Direzione (azimut)"), self.faz)
+        self.rotor.currentIndexChanged.connect(self.pointing)
+        self.pointing()
+        left.addWidget(g)
+        left.addStretch()
+        g = QGroupBox(T("Direzioni (auto = dai monti)"))
         gr = QGridLayout(g)
         self.sec = {}
         for i, n in enumerate(core.SECTORS):
@@ -420,7 +440,7 @@ class Settings(QDialog):
         gr.addWidget(self.bonus, 4, 3)
         gr.addWidget(QLabel(T("«non ricevo»: chiuso fino a")), 5, 0, 1, 3)
         gr.addWidget(self.block, 5, 3)
-        lay.addWidget(g)
+        right.addWidget(g)
         g = QGroupBox(T("Previsione e avvisi"))
         f = QFormLayout(g)
         self.hours, self.days, self.lead, self.heard = QSpinBox(), QSpinBox(), QSpinBox(), QSpinBox()
@@ -438,13 +458,46 @@ class Settings(QDialog):
         for n, w in ((T("Orizzonte temporale"), self.hours), (T("Attività AMSAT ultimi"), self.days),
                      (T("Attivo da almeno"), self.heard), (T("Avviso"), self.lead), (T("Avvisa da qualità"), self.stars), (T("Fonte TLE aggiuntiva"), self.url)):
             f.addRow(n, w)
-        lay.addWidget(g)
+        right.addWidget(g)
+        right.addStretch()
         b = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
         b.button(QDialogButtonBox.Save).setText(T("Salva"))
         b.button(QDialogButtonBox.Cancel).setText(T("Annulla"))
         b.accepted.connect(self.save)
         b.rejected.connect(self.reject)
-        lay.addWidget(b)
+        outer.addWidget(b)
+
+    def antenna(self, name, gain, width):
+        """Riga di una banda: modello, guadagno e lobo. Scegliere un modello scrive il guadagno tipico."""
+        kind, g, b = QComboBox(), self.spin(-5, 30, gain, 1, " dBi"), self.spin(0, 180, width, 0, "°")
+        b.setSpecialValueText("auto")
+        for text, dbi in core.ANTENNAS:
+            kind.addItem(T(text), dbi)
+        kind.addItem(T("Personalizzata"), None)
+
+        def match():
+            kind.setCurrentIndex(next((i for i, (_, dbi) in enumerate(core.ANTENNAS) if abs(dbi - g.value()) < .05),
+                                      len(core.ANTENNAS)))
+
+        def chosen(i):
+            if kind.itemData(i) is not None:
+                g.setValue(kind.itemData(i))
+                b.setValue(0)
+        match()
+        g.valueChanged.connect(match)
+        kind.activated.connect(chosen)
+        box = QHBoxLayout()
+        for w in (kind, g, QLabel(T("lobo")), b):
+            box.addWidget(w, 1 if w is kind else 0)
+        self.ant.addRow(T("Antenna") + " " + name, box)
+        return g, b
+
+    def pointing(self):
+        """Mostra solo i campi che servono al puntamento scelto."""
+        k = self.rotor.currentData()
+        self.ant.setRowVisible(self.tilt, k in ("az", "fixed"))
+        self.ant.setRowVisible(self.elmax, k == "azel")
+        self.ant.setRowVisible(self.faz, k == "fixed")
 
     @staticmethod
     def spin(lo, hi, v, dec, suffix=""):
@@ -490,7 +543,8 @@ class Settings(QDialog):
         self.cfg.update(
             lang=self.lang.currentData(), callsign=self.call.text().strip().upper(), locator=self.loc.text().strip().upper(),
             lat=self.lat.value(), lon=self.lon.value(), alt=self.alt.value(), ant_height=self.height_.value(),
-            gain_v=self.gv.value(), gain_u=self.gu.value(), tilt=self.tilt.value(),
+            gain_v=self.gv.value(), gain_u=self.gu.value(), beam_v=self.bv.value(), beam_u=self.bu.value(),
+            rotor=self.rotor.currentData(), tilt=self.tilt.value(), el_max=self.elmax.value(), fixed_az=self.faz.value(),
             sectors={n: c.currentData() for n, c in self.sec.items()}, open_bonus=self.bonus.value(),
             blocked_el=self.block.value(), hours=self.hours.value(), days=self.days.value(),
             lead_min=self.lead.value(), min_heard=self.heard.value(), alert_stars=self.stars.currentIndex() + 1, tle_url=self.url.text().strip())

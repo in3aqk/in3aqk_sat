@@ -1,9 +1,11 @@
 # in3aqk_sat
 
 Pass prediction for the amateur radio satellites that are actually active, computed for a station in a valley
-with directional antennas and an azimuth-only rotator. Interface built with PySide6 (Qt 6), in English and Italian.
+with configurable antennas: azimuth only or azimuth/elevation rotator, fixed or omnidirectional. Interface built with PySide6 (Qt 6), in English and Italian.
 
 [Versione italiana](README.it.md)
+
+![IN3AQK Sat](docs/main.png)
 
 ## Getting started
 
@@ -31,7 +33,8 @@ The Windows installer is not signed: SmartScreen may show a warning (*More info 
 
 1. **Mountains**: horizon computed from a terrain model up to 80 km.
 2. **Optional overrides**: every direction is *auto* by default; it can be forced to *open* or *blocked* in the settings.
-3. **Antenna**: beam estimated from the gain (5 element VHF and 8 element UHF Yagi), plus the effect of distance.
+3. **Antenna**: gain and beamwidth of each band and type of pointing, all set in *Settings*, plus the effect of distance.
+   Default: 5 element VHF and 8 element UHF Yagi with azimuth rotator only. The listed gains are typical values, in dBi (dBd + 2.15).
 
 | Quality | Usable time |
 |---|---|

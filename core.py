@@ -65,7 +65,11 @@ DEFAULTS = {
     "lat": 46.5848, "lon": 11.2027, "alt": 283.0,
     "ant_height": 8.0,          # m dal suolo
     "gain_v": 9.5, "gain_u": 12.0,  # dBi: Yagi classiche, 5 el. VHF + 8 el. UHF
-    "tilt": 0.0,                # inclinazione fissa delle antenne
+    "beam_v": 0.0, "beam_u": 0.0,   # larghezza del lobo a -3 dB; 0 = stimata dal guadagno
+    "rotor": "az",              # az, azel, fixed, omni: vedi ROTORS
+    "tilt": 0.0,                # inclinazione delle antenne senza rotore di elevazione
+    "el_max": 90.0,             # corsa del rotore di elevazione
+    "fixed_az": 0.0,            # direzione delle antenne fisse
     "sectors": {n: AUTO for n in SECTORS},   # auto = decide il profilo dei monti
     "open_bonus": 5.0,          # gradi sotto il profilo dei monti accettati nei settori "ricevo"
     "blocked_el": 45.0,         # sotto questa quota i settori "non ricevo" sono chiusi
@@ -530,6 +534,15 @@ def effective_horizon(cfg, terrain):
     return out
 
 
+# ---------------------------------------------------------------- antenne
+ROTORS = {"az": "Rotore solo in azimut", "azel": "Rotore in azimut ed elevazione",
+          "fixed": "Direttiva fissa, senza rotore", "omni": "Omnidirezionale"}
+# guadagni tipici in dBi: il valore resta modificabile
+ANTENNAS = [("Verticale / ground plane", 2.0), ("Moxon / Yagi 2 el.", 6.0), ("Yagi 3 el.", 7.5), ("Yagi 4 el.", 8.5),
+            ("Yagi 5 el.", 9.5), ("Yagi 6 el.", 10.5), ("Yagi 8 el.", 12.0), ("Yagi 10 el.", 13.0),
+            ("Yagi 13 el.", 14.0), ("Yagi 16 el.", 15.5), ("Yagi 19 el.", 16.5)]
+
+
 # ---------------------------------------------------------------- passaggi
 MIN_SIGNAL = -12.0   # dB rispetto a un satellite a 2000 km al centro del lobo
 STAR_TEXT = ["Non ricevibile", "Marginale", "Buono", "Ottimo"]
@@ -540,11 +553,30 @@ def beamwidth(gain_dbi):
     return math.sqrt(29000 / 10 ** (gain_dbi / 10))
 
 
-def signal(cfg, bnd, el, rng):
+def beam(cfg, bnd):
+    """Lobo a -3 dB della banda: quello impostato, altrimenti stimato dal guadagno."""
+    k = "v" if bnd == "V" else "u"
+    return cfg["beam_" + k] or beamwidth(cfg["gain_" + k])
+
+
+def off_axis(cfg, az, el):
+    """Gradi fra il satellite e il centro del lobo, secondo il tipo di puntamento."""
+    if cfg["rotor"] == "omni":
+        return np.zeros_like(el)
+    if cfg["rotor"] == "azel":
+        return np.maximum(el - cfg["el_max"], 0)
+    if cfg["rotor"] == "fixed":
+        e, t = np.radians(el), math.radians(cfg["tilt"])
+        c = np.sin(e) * math.sin(t) + np.cos(e) * math.cos(t) * np.cos(np.radians(az - cfg["fixed_az"]))
+        return np.degrees(np.arccos(np.clip(c, -1, 1)))
+    return el - cfg["tilt"]
+
+
+def signal(cfg, bnd, az, el, rng):
     """Livello relativo: guadagno perso fuori lobo (max 20 dB) piu' effetto della distanza."""
     key = "gain_v" if bnd == "V" else "gain_u"
-    bw = beamwidth(cfg[key])
-    return cfg[key] - DEFAULTS[key] - np.minimum(12 * ((el - cfg["tilt"]) / bw) ** 2, 20) + 20 * np.log10(2000 / rng)
+    loss = np.minimum(12 * (off_axis(cfg, az, el) / beam(cfg, bnd)) ** 2, 20)
+    return cfg[key] - DEFAULTS[key] - loss + 20 * np.log10(2000 / rng)
 
 
 @dataclass(eq=False)
@@ -619,7 +651,7 @@ def find_passes(cfg, sats, terrain, start, hours):
                 continue
             rate = np.gradient(rng, t)
             t, az, e, rng, rate = t[k], az[k], e[k], rng[k], rate[k]
-            sig = signal(cfg, bnd, e, rng)
+            sig = signal(cfg, bnd, az, e, rng)
             ok = (e >= hor[az.astype(int) % 360]) & (sig >= MIN_SIGNAL)
             p = Pass(sat, t, az, e, rng, rate, ok, sig, mode)
             p.usable_s = float(ok.sum() * 5)
