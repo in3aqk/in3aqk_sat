@@ -1,11 +1,11 @@
 ; Installer Windows (Inno Setup): installa per l'utente corrente, senza diritti di amministratore
-#ifndef Ver
-  #define Ver "0.0.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "0.0.0"
 #endif
 [Setup]
 AppId={{6B0E4B52-6C0B-4B57-9B5C-1F5D3A7E2A41}
 AppName=IN3AQK Sat
-AppVersion={#Ver}
+AppVersion={#MyAppVersion}
 AppPublisher=IN3AQK
 DefaultDirName={autopf}\IN3AQK Sat
 DefaultGroupName=IN3AQK Sat
@@ -13,7 +13,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=in3aqk_sat-{#Ver}-windows-setup
+OutputBaseFilename=in3aqk_sat-{#MyAppVersion}-windows-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

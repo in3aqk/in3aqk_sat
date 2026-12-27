@@ -36,7 +36,7 @@ L'installer Windows non è firmato: SmartScreen può mostrare un avviso (*Ulteri
 
 ## Creare gli installer
 
-`git tag v1.0.1 -m "v1.0.1" && git push --tags`: GitHub Actions costruisce, prova e pubblica i pacchetti nella release.
+`git tag v1.0.2 -m "v1.0.2" && git push --tags`: GitHub Actions costruisce, prova e pubblica i pacchetti nella release.
 
 ## Licenza e crediti
 
