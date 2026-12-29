@@ -18,6 +18,7 @@ GROUPS = ["Standard", "ISS", "FM Repeaters", "Linear", "APRS", "SSTV", "Digital"
 PST_GROUPS = {1: ["Linear"], 2: ["APRS", "Digital", "Telemetria"], 3: ["FM Repeaters"], 4: ["SSTV"]}
 MAX_SATS = MAX_GROUPS = 12        # limiti di SatPC32
 DAYS = 30                         # periodo di attivita' AMSAT per formare i gruppi
+PSK_AUDIO = 1500                  # Hz audio su cui centrare un beacon BPSK ricevuto in USB
 KEPS, TLES = "radio.csv", "radio.txt"
 HEADER = ("OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,"
           "MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,"
@@ -171,8 +172,11 @@ def doppler_lines(name, txs):
     for t in order:
         if core.band(t["dl"][0]) not in ("V", "U"):
             continue
-        dl, ul = (f"{sum(p) / 2000:.4f}".rstrip("0").rstrip(".") if p else "0" for p in (t["dl"], t["ul"]))
         m = t["mode"].upper()
+        # la frequenza pubblicata e' il centro del segnale: in USB si sintonizza sotto, o resta fuori dal filtro audio
+        low = PSK_AUDIO if "PSK" in m and t["baud"] <= 1200 and not t["ul"] else 0
+        dl, ul = (f"{(sum(p) / 2 - x) / 1000:.4f}".rstrip("0").rstrip(".") if p else "0"
+                  for p, x in ((t["dl"], low), (t["ul"], 0)))
         rx = m if m in ("FM", "FMN", "CW", "USB", "LSB") else "USB" if "PSK" in m else "FM"
         inv = t["invert"] and ul != "0"
         up = {"USB": "LSB", "LSB": "USB"}.get(rx, rx) if inv else rx
