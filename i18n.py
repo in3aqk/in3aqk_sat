@@ -95,6 +95,14 @@ EN = {
     "Aggiorna": "Refresh", "Scarica TLE aggiornati": "Download fresh TLEs", "Importa file TLE…": "Import TLE file…",
     "Aggiorna SatPC32 e PstRotator…": "Update SatPC32 and PstRotator…",
     "Aggiorna SatPC32 e PstRotator": "Update SatPC32 and PstRotator", "Sfoglia…": "Browse…",
+    "Installa le liste IN3AQK…": "Install the IN3AQK lists…", "Installa le liste IN3AQK": "Install the IN3AQK lists",
+    "Installa": "Install",
+    "Punto di partenza per un PC nuovo: mette in SatPC32 e PstRotator frequenze, gruppi, nomi e preferiti di IN3AQK, "
+    "poi scarica le orbite. Sostituisce le liste presenti, comprese le tue calibrazioni; dei file modificati resta una copia. "
+    "Radio, porte e rotore restano da impostare. I programmi devono essere chiusi.":
+        "Starting point for a new PC: puts the IN3AQK frequencies, groups, names and favourites in SatPC32 and PstRotator, "
+        "then downloads the orbits. It replaces the current lists, including your calibrations; a copy of every changed file is kept. "
+        "Radio, ports and rotor still have to be set. The programs must be closed.",
     "Cartella non trovata: indicala con Sfoglia": "Folder not found: choose it with Browse",
     "Aggiorna anche gruppi e frequenze": "Update groups and frequencies too",
     "Le orbite vengono sempre aggiornate. I gruppi sono rifatti con i satelliti attivi secondo AMSAT negli ultimi 30 giorni "

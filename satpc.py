@@ -18,6 +18,7 @@ GROUPS = ["Standard", "ISS", "FM Repeaters", "Linear", "APRS", "SSTV", "Digital"
 PST_GROUPS = {1: ["Linear"], 2: ["APRS", "Digital", "Telemetria"], 3: ["FM Repeaters"], 4: ["SSTV"]}
 MAX_SATS = MAX_GROUPS = 12        # limiti di SatPC32
 DAYS = 30                         # periodo di attivita' AMSAT per formare i gruppi
+STATION = core.DATA / "station"    # liste di IN3AQK, vedi packaging/lists.py
 KEPS, TLES = "radio.csv", "radio.txt"
 HEADER = ("OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,"
           "MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,"
@@ -291,8 +292,33 @@ def members(d, suffix, names):
     return [x.strip() for g in names for x in read(d / f"{g}.{suffix}").splitlines() if x.strip() not in ("", "+", "-", "\0")]
 
 
-def update(cfg, satpc, pst, groups, status=lambda _: None):
-    """Aggiorna i programmi indicati (cartella o None). Restituisce (messaggi, avvisi)."""
+def write_groups(out, d, groups):
+    """Elenco dei gruppi di SatPC32; quelli creati dall'utente restano, ognuno col suo file di orbite."""
+    src = read(d / "SatSources.SQF").splitlines()
+    other = [(g, src[i] if i < len(src) else "") for i, g in enumerate(group_list(d))
+             if g.lower() not in {x.lower() for x in GROUPS}]
+    here = str(d / "Kepler" / KEPS)
+    every = ([(g, here) for g in groups] + [(g, s or here) for g, s in other])[:MAX_GROUPS]
+    old = read(d / "SatFiles.SQF")
+    tail = old[old.index(";"):] if ";" in old else ""
+    out.write(d / "SatFiles.SQF", "\n".join(g for g, _ in every) + "\n" + tail)
+    out.write(d / "SatSources.SQF", "\n".join([s for _, s in every] + [here] * (MAX_GROUPS - len(every))) + "\n")
+
+
+def install_lists(out, satpc, pst):
+    """Mette nei programmi le liste di IN3AQK distribuite con l'app."""
+    for title, d in (("SatPC32", satpc), ("PstRotator", pst)):
+        for p in sorted((STATION / title).iterdir()) if d else ():
+            if p.name != "SatFiles.SQF":
+                out.write(d / p.name, read(p))
+    if satpc:
+        write_groups(out, satpc, group_list(STATION / "SatPC32"))
+
+
+def update(cfg, satpc, pst, groups, status=lambda _: None, install=False):
+    """Aggiorna i programmi indicati (cartella o None). Restituisce (messaggi, avvisi).
+    Con install mette prima le liste di IN3AQK e poi solo le orbite."""
+    groups = groups and not install
     warn, notes = [], []
 
     def check():
@@ -304,6 +330,12 @@ def update(cfg, satpc, pst, groups, status=lambda _: None):
     status(L("Scarico orbite e attività…", "Downloading orbits and activity…"))
     sats, _ = core.load_satellites({**cfg, "days": DAYS}, warn, True)
     sats = [s for s in sats if s.rec is not None]
+    if len(sats) < 5:
+        raise RuntimeError(L("troppo poche orbite valide, non modifico nulla", "too few valid orbits, nothing changed"))
+    out = Writer(core.USER / "backup")
+    if install:
+        check()
+        install_lists(out, satpc, pst)
     known = amsat_names(read(satpc / "AmsatNames.txt")) if satpc else {}
     names = {s.norad: known.get(s.norad, s.name) for s in sats}
     rows = {s.norad: (names[s.norad], s.rec) for s in sats}
@@ -324,12 +356,9 @@ def update(cfg, satpc, pst, groups, status=lambda _: None):
             if nid in orbits and nid not in rows and abs(time.time() - orbits[nid][0]) < core.MAX_ORBIT_AGE:
                 rows[nid] = (n, orbits[nid][1])
     warn[:] = [w for w in warn if not w.startswith("gp_")]      # singoli satelliti senza orbita: non riguardano i gruppi
-    if len(rows) < 5:
-        raise RuntimeError(L("troppo poche orbite valide, non modifico nulla", "too few valid orbits, nothing changed"))
     rows = dict(sorted(rows.items()))
     active = make_groups(sats)
     chosen = list({s.norad: s for g in active.values() for s in g}.values())
-    out = Writer(core.USER / "backup")
 
     def job(title, folder, orbits, lists):
         if not folder:
@@ -341,6 +370,8 @@ def update(cfg, satpc, pst, groups, status=lambda _: None):
             if groups:
                 lists(folder)
                 msg += L(", gruppi e frequenze", ", groups and frequencies")
+            if install:
+                msg += L(", liste IN3AQK installate", ", IN3AQK lists installed")
             notes.append(msg)
         except PermissionError as e:
             warn.append(L(f"{title}: scrittura non permessa ({e.filename})", f"{title}: writing not allowed ({e.filename})"))
@@ -361,16 +392,7 @@ def update(cfg, satpc, pst, groups, status=lambda _: None):
         out.write(d / "Doppler.SQF", add_modes(text, chosen, names))
         for g, x in active.items():
             out.write(d / f"{g}.Sat", "".join(f"{names[s.norad]}\n+\n" for s in x))
-        # i gruppi creati dall'utente restano, ognuno col suo file di orbite
-        src = read(d / "SatSources.SQF").splitlines()
-        other = [(g, src[i] if i < len(src) else "") for i, g in enumerate(group_list(d))
-                 if g.lower() not in {x.lower() for x in GROUPS}]
-        here = str(d / "Kepler" / KEPS)
-        every = ([(g, here) for g in active] + [(g, s or here) for g, s in other])[:MAX_GROUPS]
-        old = read(d / "SatFiles.SQF")
-        tail = old[old.index(";"):] if ";" in old else ""
-        out.write(d / "SatFiles.SQF", "\n".join(g for g, _ in every) + "\n" + tail)
-        out.write(d / "SatSources.SQF", "\n".join([s for _, s in every] + [here] * (MAX_GROUPS - len(every))) + "\n")
+        write_groups(out, d, active)
 
     def pst_orbits(d):
         out.write(d / TLES, "\n".join(tle(n, i, r) for i, (n, r) in rows.items()) + "\n")

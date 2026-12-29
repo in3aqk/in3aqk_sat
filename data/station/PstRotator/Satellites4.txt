@@ -1,0 +1,54 @@
+[ISS]
+DownLink=145800000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[RS40S]
+DownLink=437625000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[SONATE-2]
+DownLink=145880000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[RS95S]
+DownLink=436950000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[RS58S]
+DownLink=435290000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[JAMX01]
+DownLink=435175000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[RS57S]
+DownLink=436080000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[RS38S]
+DownLink=437825000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[RS27S]
+DownLink=436125000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked

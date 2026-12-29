@@ -1,0 +1,102 @@
+[ISS]
+DownLink=145825000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[SONATE-2]
+DownLink=145825000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[NO-44]
+DownLink=145825000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[AO-129]
+DownLink=435900000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[LASARsat]
+DownLink=436925000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[Marina]
+DownLink=145925000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[GRBBeta]
+DownLink=436785000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[CroCube]
+DownLink=436775000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[KOSTKA]
+DownLink=436870000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[KNACKSAT-2]
+DownLink=145825000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[RS92S5]
+DownLink=436660000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[UO-11]
+DownLink=145825000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[CAS-2T]
+DownLink=435615000
+UpLink=145925000
+RxMode=FM
+TxMode=FM
+Linkage=Normal
+[RS92S1]
+DownLink=435970000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[RS92S4]
+DownLink=435335000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[RS92S2]
+DownLink=436160000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked
+[RS61S]
+DownLink=436270000
+UpLink=0
+RxMode=FM
+TxMode=FM
+Linkage=Not linked

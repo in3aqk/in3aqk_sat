@@ -27,6 +27,7 @@ go to *System Settings → Privacy & Security* and choose *Open Anyway*.
 - Downloads orbits from AMSAT, CelesTrak and SatNOGS and uses the most recent. New TLEs are downloaded at every start (can be turned off); the **TLE** menu refreshes them or imports a file.
 - On Windows it also updates **SatPC32** and **PstRotator** (**TLE** menu): orbits, groups with the satellites active in the last 30 days and missing frequencies, with every mode of each satellite: voice first, then beacon, telemetry and the rest.
   Existing frequencies do not change and a copy of every changed file is kept. It first checks that the programs are present and closed, otherwise nothing is changed.
+- On a new PC **TLE → Install the IN3AQK lists** puts the starting lists (`data/station`) in both programs: frequencies, groups, names and favourites. Radio, ports and rotor are set by hand.
 - Lists passes with AOS, TCA, LOS, azimuth, maximum elevation, duration, frequencies, tone and Doppler, with advance alerts.
 - The list shows only the essentials; click a pass to open a window with all its details.
 - Shows all frequencies of each satellite: downlink, uplink, tone, mode, baud rate.

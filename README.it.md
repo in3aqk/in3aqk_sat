@@ -28,6 +28,7 @@ viene bloccato: aprire *Impostazioni di Sistema → Privacy e sicurezza* e scegl
 - Scarica le orbite da AMSAT, CelesTrak e SatNOGS e usa la più recente. A ogni avvio scarica TLE nuovi (si può disattivare); dal menu **TLE** si aggiornano o si importa un file.
 - Su Windows aggiorna anche **SatPC32** e **PstRotator** (menu **TLE**): orbite, gruppi con i satelliti attivi negli ultimi 30 giorni e frequenze mancanti, con tutti i modi di ogni satellite: prima la fonia, poi beacon, telemetrie e il resto.
   Le frequenze già presenti non cambiano e dei file modificati resta una copia. Prima controlla che i programmi siano presenti e chiusi, altrimenti non modifica nulla.
+- Su un PC nuovo **TLE → Installa le liste IN3AQK** mette nei due programmi le liste di partenza (`data/station`): frequenze, gruppi, nomi e preferiti. Radio, porte e rotore si impostano a mano.
 - Elenca i passaggi con AOS, TCA, LOS, azimut, elevazione massima, durata, frequenze, tono e Doppler, e avvisa in anticipo.
 - L'elenco mostra solo l'essenziale: un clic sul passaggio apre la finestra con tutti i dettagli.
 - Per ogni satellite mostra tutte le frequenze: downlink, uplink, tono, modo, baud.

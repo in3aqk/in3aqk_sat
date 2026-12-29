@@ -125,7 +125,7 @@ class Updater(Worker):
                 if self.cfg[key] and not folder:
                     raise RuntimeError(L(f"{name} non trovato, non modifico nulla", f"{name} not found, nothing changed"))
             self.done.emit(satpc.update(self.cfg, a if self.cfg["satpc_on"] else None, b if self.cfg["pst_on"] else None,
-                                        self.cfg["ext_groups"], self.status.emit))
+                                        self.cfg["ext_groups"], self.status.emit, self.force == "install"))
         except Exception as e:                       # mostrato all'utente nella finestra
             self.failed.emit(f"{type(e).__name__}: {e}")
 
@@ -839,9 +839,9 @@ class Details(QDialog):
 
 class Programs(QDialog):
     """Cosa aggiornare in SatPC32 e PstRotator, e dove si trovano."""
-    def __init__(self, cfg, parent):
+    def __init__(self, cfg, parent, install=False):
         super().__init__(parent)
-        self.setWindowTitle(T("Aggiorna SatPC32 e PstRotator"))
+        self.setWindowTitle(T("Installa le liste IN3AQK") if install else T("Aggiorna SatPC32 e PstRotator"))
         self.setMinimumWidth(620)
         self.cfg, self.rows = dict(cfg), []
         self.auto = satpc.find({**cfg, "satpc_dir": "", "pst_dir": ""})
@@ -858,15 +858,18 @@ class Programs(QDialog):
             self.rows.append((key, on, path))
         self.groups = QCheckBox(T("Aggiorna anche gruppi e frequenze"))
         self.groups.setChecked(cfg["ext_groups"])
+        self.groups.setVisible(not install)
         v.addWidget(self.groups)
-        note = QLabel(T("Le orbite vengono sempre aggiornate. I gruppi sono rifatti con i satelliti attivi secondo AMSAT negli ultimi 30 giorni "
+        note = QLabel(T("Punto di partenza per un PC nuovo: mette in SatPC32 e PstRotator frequenze, gruppi, nomi e preferiti di IN3AQK, "
+                        "poi scarica le orbite. Sostituisce le liste presenti, comprese le tue calibrazioni; dei file modificati resta una copia. "
+                        "Radio, porte e rotore restano da impostare. I programmi devono essere chiusi.") if install else T("Le orbite vengono sempre aggiornate. I gruppi sono rifatti con i satelliti attivi secondo AMSAT negli ultimi 30 giorni "
                         "e si aggiungono le frequenze mancanti; quelle già presenti non cambiano. I programmi devono essere chiusi. "
                         "Dei file modificati resta una copia."))
         note.setWordWrap(True)
         note.setStyleSheet(f"color: {MUTED};")
         v.addWidget(note)
         b = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        b.button(QDialogButtonBox.Ok).setText(T("Aggiorna"))
+        b.button(QDialogButtonBox.Ok).setText(T("Installa") if install else T("Aggiorna"))
         b.button(QDialogButtonBox.Cancel).setText(T("Annulla"))
         b.accepted.connect(self.save)
         b.rejected.connect(self.reject)
@@ -941,6 +944,7 @@ class Main(QMainWindow):
         if sys.platform == "win32":
             m.addSeparator()
             m.addAction(T("Aggiorna SatPC32 e PstRotator…"), self.update_programs)
+            m.addAction(T("Installa le liste IN3AQK…"), lambda: self.update_programs(True))
         self.tle.setMenu(m)
         conf = QPushButton(T("Impostazioni"))
         conf.clicked.connect(self.settings)
@@ -1520,18 +1524,18 @@ class Main(QMainWindow):
         core.USER_TLE.unlink(missing_ok=True)
         self.load(False)
 
-    def update_programs(self):
-        d = Programs(self.cfg, self)
+    def update_programs(self, install=False):
+        d = Programs(self.cfg, self, install)
         if d.exec():
             self.cfg = d.cfg
             core.save_config(self.cfg)
-            self.external = True
+            self.external = "install" if install else "update"
             if not self.thread:           # altrimenti parte alla fine del caricamento in corso
                 self.start_external()
 
     def start_external(self):
-        self.external = False
-        self.start(Updater, True, self.programs_done, self.programs_failed)
+        what, self.external = self.external, False
+        self.start(Updater, what, self.programs_done, self.programs_failed)
 
     def programs_done(self, result):
         notes, warn = result
@@ -1579,6 +1583,9 @@ def selftest(app):
         pdf = core.Path(tmp) / "prova.pdf"
         report.write_pdf(pdf, win.cfg, [iss], np.zeros(180), min_stars=0)
         assert pdf.read_bytes().startswith(b"%PDF")
+    lists = satpc.STATION / "SatPC32"
+    known = satpc.frequencies(satpc.read(lists / "Doppler.SQF"))
+    assert known and all(n in known for n in satpc.members(lists, "Sat", satpc.group_list(lists)))
     from PIL import Image  # noqa: F401  serve al profilo dei monti
     win.close()
 
