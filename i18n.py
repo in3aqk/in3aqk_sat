@@ -93,6 +93,20 @@ EN = {
     "impossibile scrivere il file PDF": "cannot write the PDF file",
     # finestra principale
     "Aggiorna": "Refresh", "Scarica TLE aggiornati": "Download fresh TLEs", "Importa file TLE…": "Import TLE file…",
+    "Aggiorna SatPC32 e PstRotator…": "Update SatPC32 and PstRotator…",
+    "Aggiorna SatPC32 e PstRotator": "Update SatPC32 and PstRotator", "Sfoglia…": "Browse…",
+    "Cartella non trovata: indicala con Sfoglia": "Folder not found: choose it with Browse",
+    "Aggiorna anche gruppi e frequenze": "Update groups and frequencies too",
+    "Le orbite vengono sempre aggiornate. I gruppi sono rifatti con i satelliti attivi secondo AMSAT negli ultimi 30 giorni "
+    "e si aggiungono le frequenze mancanti; quelle già presenti non cambiano. Per i gruppi chiudi prima i due programmi. "
+    "Dei file modificati resta una copia.":
+        "Orbits are always updated. Groups are rebuilt with the satellites active on AMSAT in the last 30 days and missing "
+        "frequencies are added; existing ones do not change. Close both programs before updating the groups. "
+        "A copy of every changed file is kept.",
+    "Non è la cartella dati di SatPC32 (manca SatFiles.SQF o Doppler.SQF).":
+        "This is not the SatPC32 data folder (SatFiles.SQF or Doppler.SQF is missing).",
+    "Non è la cartella di PstRotator (manca PstRotator.exe).": "This is not the PstRotator folder (PstRotator.exe is missing).",
+    "Scegli almeno un programma.": "Choose at least one program.",
     "Rimuovi TLE importati": "Remove imported TLEs", "Impostazioni": "Settings", "Stampa PDF": "Print PDF",
     "Info": "About", "Tutti i tipi": "All types", "In ordine di orario": "Sort by time",
     "In ordine di priorità": "Sort by priority", "Orari UTC": "UTC times",

@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 import core
 import i18n
 import report
+import satpc
 from i18n import L, T
 
 BG, PANEL, GRID, TEXT, MUTED = "#11161d", "#19212b", "#334152", "#e6edf3", "#93a1b1"
@@ -111,6 +112,17 @@ class Worker(QObject):
             passes = core.find_passes(cfg, core.active(cfg, sats), terrain, time.time(), cfg["hours"])
             self.done.emit({"sats": sats, "unmatched": unmatched, "terrain": terrain,
                             "passes": passes, "warn": warn})
+        except Exception as e:                       # mostrato all'utente nella finestra
+            self.failed.emit(f"{type(e).__name__}: {e}")
+
+
+class Updater(Worker):
+    """Aggiorna i file di SatPC32 e PstRotator."""
+    def run(self):
+        try:
+            a, b = satpc.find(self.cfg)
+            self.done.emit(satpc.update(self.cfg, a if self.cfg["satpc_on"] else None, b if self.cfg["pst_on"] else None,
+                                        self.cfg["ext_groups"], self.status.emit))
         except Exception as e:                       # mostrato all'utente nella finestra
             self.failed.emit(f"{type(e).__name__}: {e}")
 
@@ -817,6 +829,65 @@ class Details(QDialog):
         lay.addWidget(self.track, 2)
 
 
+class Programs(QDialog):
+    """Cosa aggiornare in SatPC32 e PstRotator, e dove si trovano."""
+    def __init__(self, cfg, parent):
+        super().__init__(parent)
+        self.setWindowTitle(T("Aggiorna SatPC32 e PstRotator"))
+        self.setMinimumWidth(620)
+        self.cfg, self.rows = dict(cfg), []
+        self.auto = satpc.find({**cfg, "satpc_dir": "", "pst_dir": ""})
+        v, g = QVBoxLayout(self), QGridLayout()
+        v.addLayout(g)
+        for i, (name, key, folder) in enumerate(zip(("SatPC32", "PstRotator"), ("satpc", "pst"), satpc.find(cfg))):
+            on, path, b = QCheckBox(name), QLineEdit(str(folder or "")), QPushButton(T("Sfoglia…"))
+            on.setChecked(bool(folder) and cfg[key + "_on"])
+            path.setPlaceholderText(T("Cartella non trovata: indicala con Sfoglia"))
+            b.setAutoDefault(False)
+            b.clicked.connect(lambda _=False, o=on, p=path: self.browse(o, p))
+            for j, w in enumerate((on, path, b)):
+                g.addWidget(w, i, j)
+            self.rows.append((key, on, path))
+        self.groups = QCheckBox(T("Aggiorna anche gruppi e frequenze"))
+        self.groups.setChecked(cfg["ext_groups"])
+        v.addWidget(self.groups)
+        note = QLabel(T("Le orbite vengono sempre aggiornate. I gruppi sono rifatti con i satelliti attivi secondo AMSAT negli ultimi 30 giorni "
+                        "e si aggiungono le frequenze mancanti; quelle già presenti non cambiano. Per i gruppi chiudi prima i due programmi. "
+                        "Dei file modificati resta una copia."))
+        note.setWordWrap(True)
+        note.setStyleSheet(f"color: {MUTED};")
+        v.addWidget(note)
+        b = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        b.button(QDialogButtonBox.Ok).setText(T("Aggiorna"))
+        b.button(QDialogButtonBox.Cancel).setText(T("Annulla"))
+        b.accepted.connect(self.save)
+        b.rejected.connect(self.reject)
+        v.addWidget(b)
+
+    def browse(self, on, path):
+        d = QFileDialog.getExistingDirectory(self, on.text(), path.text())
+        if d:
+            path.setText(d)
+            on.setChecked(True)
+
+    def save(self):
+        checks = ((satpc.is_satpc, T("Non è la cartella dati di SatPC32 (manca SatFiles.SQF o Doppler.SQF).")),
+                  (satpc.is_pst, T("Non è la cartella di PstRotator (manca PstRotator.exe).")))
+        if not any(on.isChecked() for _, on, _ in self.rows):
+            QMessageBox.warning(self, self.windowTitle(), T("Scegli almeno un programma."))
+            return
+        for (key, on, path), (good, error), auto in zip(self.rows, checks, self.auto):
+            text = path.text().strip()
+            if on.isChecked() and not (text and good(core.Path(text))):
+                QMessageBox.warning(self, self.windowTitle(), error)
+                return
+            self.cfg[key + "_dir"] = "" if not text or core.Path(text) == auto else text
+            if text:                      # un programma non installato resta attivo per quando ci sara'
+                self.cfg[key + "_on"] = on.isChecked()
+        self.cfg["ext_groups"] = self.groups.isChecked()
+        self.accept()
+
+
 class Main(QMainWindow):
     pc_checked = Signal(str, bool)
     peaks_found = Signal(object)
@@ -827,7 +898,7 @@ class Main(QMainWindow):
         i18n.set_lang(self.cfg["lang"])
         self.sats, self.passes, self.shown, self.selected = [], [], [], None
         self.terrain, self.alerted, self.thread, self.pending = np.zeros(180), set(), None, None
-        self.last_load = 0
+        self.last_load, self.external = 0, False
         self.peaks = []
         self.peaks_found.connect(self.show_peaks)
         self.resize(1500, 900)
@@ -844,6 +915,9 @@ class Main(QMainWindow):
         m.addAction(T("Scarica TLE aggiornati"), lambda: self.load(True))
         m.addAction(T("Importa file TLE…"), self.import_tle)
         m.addAction(T("Rimuovi TLE importati"), self.remove_tle)
+        if sys.platform == "win32":
+            m.addSeparator()
+            m.addAction(T("Aggiorna SatPC32 e PstRotator…"), self.update_programs)
         self.tle.setMenu(m)
         conf = QPushButton(T("Impostazioni"))
         conf.clicked.connect(self.settings)
@@ -973,15 +1047,18 @@ class Main(QMainWindow):
         if self.thread:
             self.pending = force or bool(self.pending)
             return
+        self.start(Worker, force, self.loaded, self.load_failed)
+
+    def start(self, kind, force, done, failed):
         self.reload.setEnabled(False)
         self.tle.setEnabled(False)
         self.thread = QThread()
-        self.worker = Worker(json.loads(json.dumps(self.cfg)), force)
+        self.worker = kind(json.loads(json.dumps(self.cfg)), force)
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
         self.worker.status.connect(self.statusBar().showMessage)
-        self.worker.done.connect(self.loaded)
-        self.worker.failed.connect(self.load_failed)
+        self.worker.done.connect(done)
+        self.worker.failed.connect(failed)
         self.thread.start()
 
     def finish(self):
@@ -991,7 +1068,9 @@ class Main(QMainWindow):
         self.last_load = time.time()
         self.reload.setEnabled(True)
         self.tle.setEnabled(True)
-        if self.pending is not None:
+        if self.external:
+            self.start_external()
+        elif self.pending is not None:
             f, self.pending = self.pending, None
             self.load(f)
 
@@ -1394,7 +1473,33 @@ class Main(QMainWindow):
         core.USER_TLE.unlink(missing_ok=True)
         self.load(False)
 
+    def update_programs(self):
+        d = Programs(self.cfg, self)
+        if d.exec():
+            self.cfg = d.cfg
+            core.save_config(self.cfg)
+            self.external = True
+            if not self.thread:           # altrimenti parte alla fine del caricamento in corso
+                self.start_external()
+
+    def start_external(self):
+        self.external = False
+        self.start(Updater, True, self.programs_done, self.programs_failed)
+
+    def programs_done(self, result):
+        notes, warn = result
+        self.pending = bool(self.pending)      # le orbite appena scaricate servono anche qui
+        self.finish()
+        text = "\n".join(notes + ([""] + ["⚠ " + w for w in warn] if warn else []))
+        (QMessageBox.warning if warn else QMessageBox.information)(self, T("Aggiorna SatPC32 e PstRotator"), text)
+
+    def programs_failed(self, msg):
+        self.statusBar().showMessage(T("Errore: ") + msg)
+        self.finish()
+        QMessageBox.warning(self, T("Aggiorna SatPC32 e PstRotator"), T("Errore: ") + msg)
+
     def closeEvent(self, e):
+        self.external, self.pending = False, None
         self.timer.stop()
         self.details.close()
         self.tray.hide()
@@ -1415,6 +1520,8 @@ def selftest(app):
     rec = core.Satrec.twoline2rv(l1, l2)
     _, alt = core.subpoint(rec, [1580300000.0])[1:]
     assert 400 < alt[0] < 440, alt
+    (nid, _, copy, _), = core.parse_tle(satpc.tle("ISS", core.ISS, rec))      # TLE scritto per PstRotator
+    assert nid == core.ISS and abs(core.subpoint(copy, [1580300000.0])[2][0] - alt[0]) < .01
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         iss = core.Sat(core.ISS, "ISS", rec)

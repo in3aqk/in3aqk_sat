@@ -86,6 +86,8 @@ DEFAULTS = {
     "tle_start": True,          # scarica TLE nuovi a ogni avvio, senza aspettare che la copia scada
     "tle_url": "",              # fonte TLE aggiuntiva, facoltativa
     "wol_name": "", "wol_mac": "", "wol_addr": "", "wol_host": "",   # PC da accendere via rete
+    "satpc_dir": "", "pst_dir": "",          # cartelle di SatPC32 e PstRotator; vuoto = cercate da sole
+    "satpc_on": True, "pst_on": True, "ext_groups": True,   # cosa aggiornare in quei programmi
 }
 
 
