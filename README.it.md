@@ -26,7 +26,7 @@ viene bloccato: aprire *Impostazioni di Sistema → Privacy e sicurezza* e scegl
   sentiti abbastanza spesso (di base 10 ascolti in 3 giorni). Esclude quelli spenti o con sola telemetria.
 - La ISS è sempre in elenco, qualunque sia la sua attività o la qualità del passaggio. Per lei controlla anche le ricezioni della rete SatNOGS, in tutti i modi.
 - Scarica le orbite da AMSAT, CelesTrak e SatNOGS e usa la più recente. A ogni avvio scarica TLE nuovi (si può disattivare); dal menu **TLE** si aggiornano o si importa un file.
-- Su Windows aggiorna anche **SatPC32** e **PstRotator** (menu **TLE**): orbite, gruppi con i satelliti attivi negli ultimi 30 giorni e frequenze mancanti.
+- Su Windows aggiorna anche **SatPC32** e **PstRotator** (menu **TLE**): orbite, gruppi con i satelliti attivi negli ultimi 30 giorni e frequenze mancanti, con il beacon di ogni satellite sempre selezionabile.
   Le frequenze già presenti non cambiano e dei file modificati resta una copia. Prima controlla che i programmi siano presenti e chiusi, altrimenti non modifica nulla.
 - Elenca i passaggi con AOS, TCA, LOS, azimut, elevazione massima, durata, frequenze, tono e Doppler, e avvisa in anticipo.
 - L'elenco mostra solo l'essenziale: un clic sul passaggio apre la finestra con tutti i dettagli.
