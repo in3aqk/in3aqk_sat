@@ -185,18 +185,46 @@ def doppler_lines(name, txs):
     return out
 
 
-def add_beacons(text, sats, names):
-    """Aggiunge il beacon ai satelliti che non hanno gia' una riga di solo ascolto su quella frequenza."""
+def same_mode(row, other):
+    """Due righe Doppler.sqf che sintonizzano la radio allo stesso modo; tollera le calibrazioni a mano."""
+    def key(f):
+        m = f[3].upper()
+        return "FM" if m.startswith("FM") else "SSB" if m in ("USB", "LSB") else m
+    (dl, ul), (dl2, ul2) = ((float(v or 0) for v in f[1:3]) for f in (row, other))
+    near = 30 if row[5].upper() == "REV" else 3          # kHz: di un transponder conta la banda, non il centro
+    return key(row) == key(other) and bool(ul) == bool(ul2) and abs(dl - dl2) <= near and abs(ul - ul2) <= near
+
+
+def add_modes(text, sats, names):
+    """Per ogni satellite tutti i modi noti: prima la fonia, poi il beacon, poi telemetrie e il resto.
+    Le righe esistenti possono cambiare posto ma non contenuto."""
     lines = text.split("\n")
+    split = lambda x: [c.strip() for c in x.split(",")]
     for s in sats:
-        name, tx = names[s.norad], next((m["tx"] for m in s.modes if m["tx"]), None) or s.tx[0]
-        b, have = core.beacon(s, tx), frequencies("\n".join(lines)).get(name)
-        if not b or not have or any(abs(float(f[1] or 0) * 1000 - b["dl"][0]) <= 3000 and not float(f[2] or 0) for f in have):
+        at = [i for i, x in enumerate(lines) if split(x)[0] == names[s.norad] and len(split(x)) >= 6]
+        if not at:
             continue
-        desc = b["desc"] or b["mode"]
-        rows = doppler_lines(name, [{**b, "desc": desc if "beacon" in desc.lower() else f"Beacon {desc}"}])
-        at = max(i for i, x in enumerate(lines) if x.split(",")[0].strip() == name) + 1
-        lines[at:at] = rows
+        rows = [lines[i] for i in at]
+        voice = [split(r) for t in s.tx if t["ul"] and t["mode"].upper() in ("FM", "FMN", "USB", "LSB", "SSB")
+                 and not re.search(r"APRS|DIGI", (t["desc"] or "").upper()) for r in doppler_lines("", [t])]
+        b = core.beacon(s, next((m["tx"] for m in s.modes if m["tx"]), None) or s.tx[0])
+        beacon = [split(r) for r in doppler_lines("", [b])] if b else []
+        for t in ([b] if b else []) + [t for t in s.tx if t is not b]:
+            desc = t["desc"] or t["mode"]
+            if t is b and "beacon" not in desc.lower():
+                desc = f"Beacon {desc}"
+            rows += [r for r in doppler_lines(names[s.norad], [{**t, "desc": desc}])
+                     if not any(same_mode(split(r), split(x)) for x in rows)]
+
+        def order(r):
+            f = split(r)
+            if float(f[2] or 0) and any(same_mode(f, v) for v in voice):
+                return 0
+            return 1 if any(same_mode(f, x) for x in beacon) else 2
+        rows.sort(key=order)
+        for i, r in zip(at, rows):
+            lines[i] = r
+        lines[at[-1] + 1:at[-1] + 1] = rows[len(at):]
     return "\n".join(lines)
 
 
@@ -330,7 +358,7 @@ def update(cfg, satpc, pst, groups, status=lambda _: None):
         if new:
             out.write(d / "AmsatNames.txt", (text.rstrip("\n") + "\n" if text else "") + "\n".join(new) + "\n")
         text = add_frequencies(read(d / "Doppler.SQF"), chosen, names)
-        out.write(d / "Doppler.SQF", add_beacons(text, chosen, names))
+        out.write(d / "Doppler.SQF", add_modes(text, chosen, names))
         for g, x in active.items():
             out.write(d / f"{g}.Sat", "".join(f"{names[s.norad]}\n+\n" for s in x))
         # i gruppi creati dall'utente restano, ognuno col suo file di orbite
@@ -348,7 +376,7 @@ def update(cfg, satpc, pst, groups, status=lambda _: None):
         out.write(d / TLES, "\n".join(tle(n, i, r) for i, (n, r) in rows.items()) + "\n")
 
     def pst_lists(d):
-        text = add_beacons(add_frequencies(read(d / "Doppler.sqf"), chosen, names), chosen, names)
+        text = add_modes(add_frequencies(read(d / "Doppler.sqf"), chosen, names), chosen, names)
         out.write(d / "Doppler.sqf", text)
         freq = frequencies(text)
         for i, kinds in PST_GROUPS.items():
