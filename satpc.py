@@ -185,6 +185,21 @@ def doppler_lines(name, txs):
     return out
 
 
+def add_beacons(text, sats, names):
+    """Aggiunge il beacon ai satelliti che non hanno gia' una riga di solo ascolto su quella frequenza."""
+    lines = text.split("\n")
+    for s in sats:
+        name, tx = names[s.norad], next((m["tx"] for m in s.modes if m["tx"]), None) or s.tx[0]
+        b, have = core.beacon(s, tx), frequencies("\n".join(lines)).get(name)
+        if not b or not have or any(abs(float(f[1] or 0) * 1000 - b["dl"][0]) <= 3000 and not float(f[2] or 0) for f in have):
+            continue
+        desc = b["desc"] or b["mode"]
+        rows = doppler_lines(name, [{**b, "desc": desc if "beacon" in desc.lower() else f"Beacon {desc}"}])
+        at = max(i for i, x in enumerate(lines) if x.split(",")[0].strip() == name) + 1
+        lines[at:at] = rows
+    return "\n".join(lines)
+
+
 def add_frequencies(text, sats, names):
     """Aggiunge i satelliti mancanti; le righe esistenti, magari calibrate a mano, non si toccano."""
     have = frequencies(text)
@@ -314,7 +329,8 @@ def update(cfg, satpc, pst, groups, status=lambda _: None):
         new = [name_line(s.norad, s.rec, names[s.norad]) for s in chosen if s.norad not in known]
         if new:
             out.write(d / "AmsatNames.txt", (text.rstrip("\n") + "\n" if text else "") + "\n".join(new) + "\n")
-        out.write(d / "Doppler.SQF", add_frequencies(read(d / "Doppler.SQF"), chosen, names))
+        text = add_frequencies(read(d / "Doppler.SQF"), chosen, names)
+        out.write(d / "Doppler.SQF", add_beacons(text, chosen, names))
         for g, x in active.items():
             out.write(d / f"{g}.Sat", "".join(f"{names[s.norad]}\n+\n" for s in x))
         # i gruppi creati dall'utente restano, ognuno col suo file di orbite
@@ -332,7 +348,7 @@ def update(cfg, satpc, pst, groups, status=lambda _: None):
         out.write(d / TLES, "\n".join(tle(n, i, r) for i, (n, r) in rows.items()) + "\n")
 
     def pst_lists(d):
-        text = add_frequencies(read(d / "Doppler.sqf"), chosen, names)
+        text = add_beacons(add_frequencies(read(d / "Doppler.sqf"), chosen, names), chosen, names)
         out.write(d / "Doppler.sqf", text)
         freq = frequencies(text)
         for i, kinds in PST_GROUPS.items():
