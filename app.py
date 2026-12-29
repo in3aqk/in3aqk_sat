@@ -221,7 +221,7 @@ class WorldMap(QWidget):
             p.drawEllipse(q, 5 if hot else 3, 5 if hot else 3)
             p.setBrush(Qt.NoBrush)
             p.setPen(QColor(AMBER if hot else TEXT))
-            p.drawText(q + QPointF(7, 4), s.name)
+            p.drawText(q + QPointF(7, 4), s.label if hot else s.name)
         q = self.xy(self.win.cfg["lat"], self.win.cfg["lon"])
         p.setPen(QPen(QColor(RED), 2))
         p.drawLine(q - QPointF(6, 0), q + QPointF(6, 0))
@@ -684,7 +684,7 @@ class PrintDialog(QDialog):
         on, off = set(saved.get("on", [])), set(saved.get("off", []))
         on |= {s.norad for s in active} - off      # senza scelte salvate: solo i piu' attivi
         for s in sats:
-            it = QListWidgetItem(f"{s.name}  ·  {s.modes[0]['mode']}  ·  ↓ {mhz(s.modes[0]['tx']['dl'])}")
+            it = QListWidgetItem(f"{s.label}  ·  {s.modes[0]['mode']}  ·  ↓ {mhz(s.modes[0]['tx']['dl'])}")
             it.setData(Qt.UserRole, s.norad)
             it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
             it.setCheckState(Qt.Checked if s.norad in on else Qt.Unchecked)
@@ -1057,7 +1057,7 @@ class Main(QMainWindow):
             else:
                 can = T("Sì") if core.band(tx["ul"][0]) in ("V", "U") else T("Solo ascolto (uplink fuori banda)")
             age = (time.time() - s.epoch) / 86400 if s.rec else 1e9
-            cells = [Cell(s.name), Cell(m["mode"]), Cell(T(core.PRIORITY[m["prio"]]), m["prio"]),
+            cells = [Cell(s.label), Cell(m["mode"]), Cell(T(core.PRIORITY[m["prio"]]), m["prio"]),
                      Cell(f"{m['score']:.1f}", m["score"], GREEN if m["score"] >= 10 else None),
                      Cell(str(m["heard"]), m["heard"]), Cell(str(m["signals"] or "—"), m["signals"]), Cell(str(m["tlm"]), m["tlm"]),
                      Cell(str(m["nothing"]), m["nothing"]),
@@ -1080,7 +1080,7 @@ class Main(QMainWindow):
             rx = core.band(x["dl"][0]) in ("V", "U")
             tx = bool(x["ul"]) and core.band(x["ul"][0]) in ("V", "U")
             can = T("Ricezione e trasmissione") if rx and tx else T("Solo ricezione") if rx else T("Ascolto fuori banda antenne")
-            cells = [Cell(s.name), Cell(mhz(x["dl"]), x["dl"][0]), Cell(mhz(x["ul"]), x["ul"][0] if x["ul"] else 0),
+            cells = [Cell(s.label), Cell(mhz(x["dl"]), x["dl"][0]), Cell(mhz(x["ul"]), x["ul"][0] if x["ul"] else 0),
                      Cell(T(x["tone"]) or "—", color=AMBER if x["tone"] else None), Cell(x["mode"]),
                      Cell(f"{x['baud']:.0f}" if x["baud"] else "—", x["baud"]), Cell(T("sì") if x["invert"] else "—"),
                      Cell(can, color=GREEN if rx and tx else None if rx else MUTED), Cell(x["desc"] or "")]
@@ -1193,7 +1193,7 @@ class Main(QMainWindow):
         for i, p in enumerate(rows):
             w = p.windows
             first, last = (w[0][0], w[-1][1]) if w else (0, len(p.t) - 1)
-            cells = [Cell(countdown(p.t[first] - now)), Cell(p.sat.name, color=RED if p.prio == 0 else None),
+            cells = [Cell(countdown(p.t[first] - now)), Cell(p.sat.label, color=RED if p.prio == 0 else None),
                      Cell(p.mode["mode"]), Cell(T(core.STAR_TEXT[p.stars]), color=STAR_COLORS[p.stars]),
                      Cell(self.hhmm(p.t[first], day=True)), Cell(f"{p.az[first]:.0f}° → {p.az[last]:.0f}°"),
                      Cell(f"{p.el[p.imax]:.0f}°"), Cell((f"{p.usable_s / 60:.0f} min" + ("" if round(p.beam_s / 60) == round(p.usable_s / 60) else L(f", {p.beam_s / 60:.0f} nel lobo", f", {p.beam_s / 60:.0f} in beam"))) if w else "—")]
@@ -1246,7 +1246,7 @@ class Main(QMainWindow):
         times = "".join(row(name, i) for i, _, name in sorted(marks))
         others = "".join(f"<tr><td>↓ {mhz(t['dl'])}</td><td>↑ {mhz(t['ul'])}</td><td>{T(t['tone'])}</td>"
                          f"<td>{html.escape(t['desc'] or '')}</td></tr>" for t in p.sat.tx if t is not tx)
-        lines = [f"<span style='font-size:20px'><b>{p.sat.name}</b></span> · {p.mode['mode']} · "
+        lines = [f"<span style='font-size:20px'><b>{html.escape(p.sat.label)}</b></span> · {p.mode['mode']} · "
                  f"<span style='color:{STAR_COLORS[p.stars]}'><b>{T(core.STAR_TEXT[p.stars])}</b></span> · "
                  f"{self.hhmm(p.aos, day=True)[:5]} · NORAD {p.sat.norad}",
                  f"<span style='font-size:16px'><b>↓ {mhz(tx['dl'])}　↑ {mhz(tx['ul'])} MHz</b></span>"
@@ -1260,7 +1260,7 @@ class Main(QMainWindow):
         if others:
             lines.append(f"<b>{L('Altre frequenze', 'Other frequencies')}</b><table cellpadding='2'>{others}</table>")
         self.info.setText("<br>".join(lines))
-        self.details.setWindowTitle(f"{p.sat.name} · {self.hhmm(p.aos, day=True)}")
+        self.details.setWindowTitle(f"{p.sat.label} · {self.hhmm(p.aos, day=True)}")
         idx = range(0, len(p.t), 6)
         self.track.setRowCount(len(idx))
         mid = lambda pair: (pair[0] + pair[1]) / 2
@@ -1300,7 +1300,7 @@ class Main(QMainWindow):
                     if p.t[p.windows[-1][1]] > now), None)
         if nxt:
             a = nxt.windows[0][0]
-            self.next.setText(f"{L('Prossimo', 'Next')}: {nxt.sat.name} {nxt.mode['mode']} · {countdown(nxt.t[a] - now)} · "
+            self.next.setText(f"{L('Prossimo', 'Next')}: {nxt.sat.label} {nxt.mode['mode']} · {countdown(nxt.t[a] - now)} · "
                               f"{L('punta a', 'point to')} {nxt.az[a]:.0f}°")
         elif self.passes:
             self.next.setText(T("Nessun passaggio consigliato nel periodo"))
@@ -1310,13 +1310,13 @@ class Main(QMainWindow):
             if 0 < left <= self.cfg["lead_min"] * 60 and key not in self.alerted:
                 self.alerted |= {key, (key[0], key[1] - 1), (key[0], key[1] + 1)}
                 self.notify(
-                    "soon", f"{p.sat.name} {p.mode['mode']} {L('fra', 'in')} {countdown(left)}",
+                    "soon", f"{p.sat.label} {p.mode['mode']} {L('fra', 'in')} {countdown(left)}",
                     L(f"Dalle {self.hhmm(p.t[a])}, punta a {p.az[a]:.0f}°, el max {p.el[p.imax]:.0f}°\n",
                       f"From {self.hhmm(p.t[a])}, point to {p.az[a]:.0f}°, max el {p.el[p.imax]:.0f}°\n") +
                     f"↓ {mhz(p.mode['tx']['dl'])}  ↑ {mhz(p.mode['tx']['ul'])}")
             if -60 < left <= 0 and key + ("start",) not in self.alerted:      # adesso e' ricevibile
                 self.alerted |= {(key[0], key[1] + d, "start") for d in (-1, 0, 1)}
-                self.notify("sat", f"{p.sat.name} {p.mode['mode']} · " + L("ricevibile ora", "workable now"),
+                self.notify("sat", f"{p.sat.label} {p.mode['mode']} · " + L("ricevibile ora", "workable now"),
                             L(f"Punta a {p.az[a]:.0f}°, per {p.usable_s / 60:.0f} min\n",
                               f"Point to {p.az[a]:.0f}°, for {p.usable_s / 60:.0f} min\n") +
                             f"↓ {mhz(p.mode['tx']['dl'])}  ↑ {mhz(p.mode['tx']['ul'])}")

@@ -139,7 +139,7 @@ def pass_row(p, parts, hm):
     if p.beaten_by:
         notes.append(T("coincide con ") + p.beaten_by.sat.name)
     length = int(p.los - p.aos)
-    row = [(p.sat.name, None, True), p.mode["mode"], (T(core.STAR_TEXT[p.stars]), COLORS[p.stars], True),
+    row = [(p.sat.label, None, True), p.mode["mode"], (T(core.STAR_TEXT[p.stars]), COLORS[p.stars], True),
            hm(p.aos), f"{p.az[0]:.0f}°", hm(p.tca), f"{p.el[p.imax]:.0f}°", f"{p.az[p.imax]:.0f}°",
            hm(p.los), f"{p.az[-1]:.0f}°", f"{length // 60}:{length % 60:02d}"]
     if "useful" in parts:
@@ -202,7 +202,7 @@ def write_pdf(path, cfg, sats, terrain, first_offset=1, days=3, min_stars=2, cla
         pr.new_page()
         pr.line(T("Frequenze dei satelliti (MHz)"), 10, True, 34)
         shown = {p.sat.norad for p in passes}
-        rows = [([(s.name, None, True), mhz(x["dl"]), mhz(x["ul"]), T(x["tone"]) or "—", x["mode"],
+        rows = [([(s.label, None, True), mhz(x["dl"]), mhz(x["ul"]), T(x["tone"]) or "—", x["mode"],
                   f"{x['baud']:.0f}" if x["baud"] else "—", T("sì") if x["invert"] else "—", x["desc"] or ""], False)
                 for s in sorted(sats, key=lambda s: (core.rank(cfg, s.modes[0]), s.name)) if s.norad in shown
                 for x in sorted(s.tx, key=lambda x: (x["ul"] is None, x["dl"][0]))]

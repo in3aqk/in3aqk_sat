@@ -55,6 +55,7 @@ URL_TLE_SATNOGS = "https://db.satnogs.org/api/tle/?format=json"
 URL_OBS = ("https://network.satnogs.org/api/observations/?format=json&status=good&norad_cat_id={}"
            "&start={:%Y-%m-%dT%H:%M:%SZ}&end={:%Y-%m-%dT%H:%M:%SZ}")
 URL_TX = "https://db.satnogs.org/api/transmitters/?format=json&status=active"
+URL_NAMES = "https://db.satnogs.org/api/satellites/?format=json"
 URL_DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{}/{}/{}.png"
 
 URL_PEAKS = "https://overpass-api.de/api/interpreter?data="
@@ -153,6 +154,11 @@ class Sat:
     epoch: float = 0.0
     modes: list = field(default_factory=list)   # dict: mode, heard, tlm, nothing, last, score
     tx: list = field(default_factory=list)      # frequenze del satellite
+    alt: str = ""                               # altro nome con cui e' conosciuto
+
+    @property
+    def label(self):
+        return f"{self.name} ({self.alt})" if self.alt else self.name
 
     @property
     def heard(self):
@@ -193,6 +199,25 @@ def aliases(*names):
             if norm(part):
                 out.add(norm(part))
     return out
+
+
+CALLSIGN = re.compile(r"(\d?[A-Z]{1,2}|[A-Z]\d)\d[A-Z]{1,4}")
+
+
+def other_names(rows):
+    """Funzione (norad, nome) -> altro nome del satellite, dall'elenco SatNOGS; "" se non ne ha."""
+    by_id, by_name = {}, {}
+    for r in rows or []:
+        names = [n.strip() for n in [r.get("name") or "", *(r.get("names") or "").split(",")] if norm(n)]
+        if r.get("norad_cat_id"):         # senza numero c'e' solo una voce segnaposto
+            by_id[r["norad_cat_id"]] = names
+        for n in names:
+            by_name.setdefault(norm(n), names)
+
+    def find(nid, name):
+        names = by_id.get(nid) or by_name.get(norm(name)) or []
+        return next((n for n in names if norm(n) != norm(name) and not CALLSIGN.fullmatch(n)), "")
+    return find
 
 
 def iso(s):
@@ -402,6 +427,7 @@ def load_satellites(cfg, warnings, force=False):
     orbits = load_orbits({ids[n] for n in reported if ids.get(n)} | {ISS}, warnings, force, cfg["tle_url"])
     by_alias = {a: nid for nid, o in orbits.items() for a in o[2]}
     tx_all = cached_json("transmitters.json", URL_TX, 7 * 86400, warnings) or []
+    other = other_names(cached_json("satellites.json", URL_NAMES, 7 * 86400, warnings))
 
     activity = {}
     if not any(n.startswith("ISS_") for n in reported):   # la ISS resta sempre in elenco
@@ -421,7 +447,8 @@ def load_satellites(cfg, warnings, force=False):
         if nid not in orbits or abs(time.time() - orbits[nid][0]) > MAX_ORBIT_AGE:
             nid = None                    # orbita mancante o troppo vecchia per essere attendibile
             unmatched.append(full)
-        sat = sats.setdefault(nid or full, Sat(nid or 0, base.replace("_", " ")))
+        name = base.replace("_", " ")
+        sat = sats.setdefault(nid or full, Sat(nid or 0, name, alt=other(nid or ids.get(full), name)))
         if nid and sat.rec is None:
             sat.epoch, sat.rec = orbits[nid][:2]
             sat.tx = ham_tx(nid, tx_all)
