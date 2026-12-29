@@ -30,6 +30,7 @@ go to *System Settings → Privacy & Security* and choose *Open Anyway*.
 - Lists passes with AOS, TCA, LOS, azimuth, maximum elevation, duration, frequencies, tone and Doppler, with advance alerts.
 - The list shows only the essentials; click a pass to open a window with all its details.
 - Shows all frequencies of each satellite: downlink, uplink, tone, mode, baud rate.
+- Pass details show the frequency at which the beacon is received right now, corrected for Doppler; for slow BPSK also the USB dial setting.
 - Shows the other name of each satellite too, when it has one: *AO-73 (FUNCUBE-1)*.
 - Priority: ISS, then the preferred link direction, then SSB linear, digital, FM. By default satellites with UHF uplink and VHF downlink (U/v) come first,
   because transmitting on 144 MHz often disturbs reception on 435 MHz; change it in *Settings*. Passes overlapping a more important one are shown in grey.

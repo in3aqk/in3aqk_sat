@@ -354,6 +354,23 @@ def ham_tx(norad, all_tx):
     return out
 
 
+PSK_AUDIO = 1500      # Hz audio su cui centrare un beacon BPSK lento ricevuto in USB
+
+
+def dial_offset(tx):
+    """Di quanto sintonizzare sotto la frequenza pubblicata, che e' il centro del segnale: in USB resterebbe fuori dal filtro."""
+    return PSK_AUDIO if "PSK" in tx["mode"].upper() and tx["baud"] <= 1200 and not tx["ul"] else 0
+
+
+def beacon(sat, tx):
+    """Beacon da ascoltare insieme al modo tx: stessa banda se c'e', poi CW, BPSK lento, altra telemetria. None se ignoto."""
+    def order(t):
+        m = t["mode"].upper()
+        return band(t["dl"][0]) != band(tx["dl"][0]), 0 if m == "CW" else 1 if dial_offset(t) else 2
+    return min((t for t in sat.tx if not t["ul"] and band(t["dl"][0]) in ("V", "U")
+                and not re.match(r"SSTV|FM|AFSK|USB|LSB", t["mode"].upper())), key=order, default=None)
+
+
 def tx_for_mode(mode, txs):
     """Frequenza piu' adatta al modo indicato da AMSAT; None se fuori da V/U."""
     m = mode.upper()
