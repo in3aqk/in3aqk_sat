@@ -121,6 +121,9 @@ class Updater(Worker):
     def run(self):
         try:
             a, b = satpc.find(self.cfg)
+            for name, key, folder in (("SatPC32", "satpc_on", a), ("PstRotator", "pst_on", b)):
+                if self.cfg[key] and not folder:
+                    raise RuntimeError(L(f"{name} non trovato, non modifico nulla", f"{name} not found, nothing changed"))
             self.done.emit(satpc.update(self.cfg, a if self.cfg["satpc_on"] else None, b if self.cfg["pst_on"] else None,
                                         self.cfg["ext_groups"], self.status.emit))
         except Exception as e:                       # mostrato all'utente nella finestra
@@ -841,7 +844,7 @@ class Programs(QDialog):
         v.addLayout(g)
         for i, (name, key, folder) in enumerate(zip(("SatPC32", "PstRotator"), ("satpc", "pst"), satpc.find(cfg))):
             on, path, b = QCheckBox(name), QLineEdit(str(folder or "")), QPushButton(T("Sfoglia…"))
-            on.setChecked(bool(folder) and cfg[key + "_on"])
+            on.setChecked(cfg[key + "_on"])
             path.setPlaceholderText(T("Cartella non trovata: indicala con Sfoglia"))
             b.setAutoDefault(False)
             b.clicked.connect(lambda _=False, o=on, p=path: self.browse(o, p))
@@ -852,7 +855,7 @@ class Programs(QDialog):
         self.groups.setChecked(cfg["ext_groups"])
         v.addWidget(self.groups)
         note = QLabel(T("Le orbite vengono sempre aggiornate. I gruppi sono rifatti con i satelliti attivi secondo AMSAT negli ultimi 30 giorni "
-                        "e si aggiungono le frequenze mancanti; quelle già presenti non cambiano. Per i gruppi chiudi prima i due programmi. "
+                        "e si aggiungono le frequenze mancanti; quelle già presenti non cambiano. I programmi devono essere chiusi. "
                         "Dei file modificati resta una copia."))
         note.setWordWrap(True)
         note.setStyleSheet(f"color: {MUTED};")
@@ -871,6 +874,7 @@ class Programs(QDialog):
             on.setChecked(True)
 
     def save(self):
+        """Prima di accettare controlla che i programmi scelti siano presenti e chiusi."""
         checks = ((satpc.is_satpc, T("Non è la cartella dati di SatPC32 (manca SatFiles.SQF o Doppler.SQF).")),
                   (satpc.is_pst, T("Non è la cartella di PstRotator (manca PstRotator.exe).")))
         if not any(on.isChecked() for _, on, _ in self.rows):
@@ -879,11 +883,25 @@ class Programs(QDialog):
         for (key, on, path), (good, error), auto in zip(self.rows, checks, self.auto):
             text = path.text().strip()
             if on.isChecked() and not (text and good(core.Path(text))):
-                QMessageBox.warning(self, self.windowTitle(), error)
+                QMessageBox.warning(self, self.windowTitle(), error if text else L(
+                    f"{on.text()} non trovato: indica la cartella con Sfoglia oppure togli la spunta.",
+                    f"{on.text()} not found: choose its folder with Browse or untick it."))
                 return
             self.cfg[key + "_dir"] = "" if not text or core.Path(text) == auto else text
-            if text:                      # un programma non installato resta attivo per quando ci sara'
-                self.cfg[key + "_on"] = on.isChecked()
+            self.cfg[key + "_on"] = on.isChecked()
+        while True:
+            try:
+                busy = satpc.opened([on.text() for _, on, _ in self.rows if on.isChecked()])
+            except RuntimeError as e:
+                QMessageBox.warning(self, self.windowTitle(), str(e))
+                return
+            if not busy:
+                break
+            if QMessageBox.warning(self, self.windowTitle(), L(
+                    f"Ancora aperto: {', '.join(busy)}.\nChiudilo e premi Riprova.",
+                    f"Still running: {', '.join(busy)}.\nClose it and press Retry."),
+                    QMessageBox.Retry | QMessageBox.Cancel) != QMessageBox.Retry:
+                return
         self.cfg["ext_groups"] = self.groups.isChecked()
         self.accept()
 

@@ -26,7 +26,7 @@ go to *System Settings → Privacy & Security* and choose *Open Anyway*.
 - The ISS is always listed, whatever its activity or pass quality. For it the program also checks the receptions of the SatNOGS network, in every mode.
 - Downloads orbits from AMSAT, CelesTrak and SatNOGS and uses the most recent. New TLEs are downloaded at every start (can be turned off); the **TLE** menu refreshes them or imports a file.
 - On Windows it also updates **SatPC32** and **PstRotator** (**TLE** menu): orbits, groups with the satellites active in the last 30 days and missing frequencies.
-  Existing frequencies do not change and a copy of every changed file is kept. Both programs must be closed to update the groups.
+  Existing frequencies do not change and a copy of every changed file is kept. It first checks that the programs are present and closed, otherwise nothing is changed.
 - Lists passes with AOS, TCA, LOS, azimuth, maximum elevation, duration, frequencies, tone and Doppler, with advance alerts.
 - The list shows only the essentials; click a pass to open a window with all its details.
 - Shows all frequencies of each satellite: downlink, uplink, tone, mode, baud rate.
