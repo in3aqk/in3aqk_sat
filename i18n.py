@@ -98,10 +98,10 @@ EN = {
     "Cartella non trovata: indicala con Sfoglia": "Folder not found: choose it with Browse",
     "Aggiorna anche gruppi e frequenze": "Update groups and frequencies too",
     "Le orbite vengono sempre aggiornate. I gruppi sono rifatti con i satelliti attivi secondo AMSAT negli ultimi 30 giorni "
-    "e si aggiungono le frequenze mancanti; quelle già presenti non cambiano. Per i gruppi chiudi prima i due programmi. "
+    "e si aggiungono le frequenze mancanti; quelle già presenti non cambiano. I programmi devono essere chiusi. "
     "Dei file modificati resta una copia.":
         "Orbits are always updated. Groups are rebuilt with the satellites active on AMSAT in the last 30 days and missing "
-        "frequencies are added; existing ones do not change. Close both programs before updating the groups. "
+        "frequencies are added; existing ones do not change. The programs must be closed. "
         "A copy of every changed file is kept.",
     "Non è la cartella dati di SatPC32 (manca SatFiles.SQF o Doppler.SQF).":
         "This is not the SatPC32 data folder (SatFiles.SQF or Doppler.SQF is missing).",

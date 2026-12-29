@@ -47,10 +47,22 @@ def find(cfg):
 def running():
     """Nomi in minuscolo dei processi attivi."""
     if sys.platform != "win32":
-        return set()
+        return {""}
     out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, errors="replace",
                          creationflags=subprocess.CREATE_NO_WINDOW, timeout=30).stdout
     return {r[0].lower() for r in csv.reader(io.StringIO(out)) if r}
+
+
+def opened(titles):
+    """Quali dei programmi indicati sono aperti; errore se non si riesce a saperlo."""
+    try:
+        procs = running()
+    except (OSError, subprocess.SubprocessError):
+        procs = set()
+    if not procs:
+        raise RuntimeError(L("non riesco a verificare se i programmi sono chiusi, non modifico nulla",
+                             "cannot check whether the programs are closed, nothing changed"))
+    return [t for t in titles if any(p.startswith(t.lower()) for p in procs)]
 
 
 # ---------------------------------------------------------------- file
@@ -237,7 +249,14 @@ def members(d, suffix, names):
 
 def update(cfg, satpc, pst, groups, status=lambda _: None):
     """Aggiorna i programmi indicati (cartella o None). Restituisce (messaggi, avvisi)."""
-    warn, notes, busy = [], [], running()
+    warn, notes = [], []
+
+    def check():
+        busy = opened([t for t, d in (("SatPC32", satpc), ("PstRotator", pst)) if d])
+        if busy:
+            raise RuntimeError(L(f"{' e '.join(busy)}: programma aperto, non modifico nulla. Chiudilo e ripeti.",
+                                 f"{' and '.join(busy)}: program running, nothing changed. Close it and repeat."))
+    check()
     status(L("Scarico orbite e attività…", "Downloading orbits and activity…"))
     sats, _ = core.load_satellites({**cfg, "days": DAYS}, warn, True)
     sats = [s for s in sats if s.rec is not None]
@@ -268,17 +287,14 @@ def update(cfg, satpc, pst, groups, status=lambda _: None):
     chosen = list({s.norad: s for g in active.values() for s in g}.values())
     out = Writer(core.USER / "backup")
 
-    def job(title, exe, folder, orbits, lists):
+    def job(title, folder, orbits, lists):
         if not folder:
             return
         status(L(f"Aggiorno {title}…", f"Updating {title}…"))
         try:
             orbits(folder)
             msg = L(f"{title}: {len(rows)} orbite", f"{title}: {len(rows)} orbits")
-            if groups and any(p.startswith(exe) for p in busy):
-                warn.append(L(f"{title} è aperto: gruppi e frequenze non toccati. Chiudilo e ripeti.",
-                              f"{title} is running: groups and frequencies left alone. Close it and repeat."))
-            elif groups:
+            if groups:
                 lists(folder)
                 msg += L(", gruppi e frequenze", ", groups and frequencies")
             notes.append(msg)
@@ -328,8 +344,9 @@ def update(cfg, satpc, pst, groups, status=lambda _: None):
             if new:
                 out.write(d / f"Satellites{i}.txt", "".join(new.values()))
 
-    job("SatPC32", "satpc32", satpc, satpc_orbits, satpc_lists)
-    job("PstRotator", "pstrotator", pst, pst_orbits, pst_lists)
+    check()                                       # durante lo scaricamento qualcuno puo' averli aperti
+    job("SatPC32", satpc, satpc_orbits, satpc_lists)
+    job("PstRotator", pst, pst_orbits, pst_lists)
     out.prune()
     if out.dir.exists():
         notes.append(L(f"Copia dei file precedenti: {out.dir}", f"Previous files saved in: {out.dir}"))
