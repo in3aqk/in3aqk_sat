@@ -821,7 +821,11 @@ class Details(QDialog):
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setWidget(self.info)
         self.polar = Polar(win)
-        self.track = table([T("Ora"), T("Azimut"), T("Elevazione"), T("Distanza km"), "Downlink MHz", "Uplink MHz",
+        self.beacon = QLabel()
+        self.beacon.setMargin(8)
+        self.beacon.setWordWrap(True)
+        self.beacon.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.track = table([T("Ora"), T("Azimut"), T("Elevazione"), T("Distanza km"), "Downlink MHz", "Uplink MHz", "Beacon MHz",
                             T("Segnale dB"), T("Utile")])
         self.track.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         top = QHBoxLayout()
@@ -829,6 +833,7 @@ class Details(QDialog):
         top.addWidget(self.polar, 2)
         lay = QVBoxLayout(self)
         lay.addLayout(top, 3)
+        lay.addWidget(self.beacon)
         lay.addWidget(self.track, 2)
 
 
@@ -1361,14 +1366,36 @@ class Main(QMainWindow):
         idx = range(0, len(p.t), 6)
         self.track.setRowCount(len(idx))
         mid = lambda pair: (pair[0] + pair[1]) / 2
+        bcn = core.beacon(p.sat, tx)
         for r, i in enumerate(idx):
             up = f"{core.doppler(mid(tx['ul']), p.rate[i], True) / 1e6:.4f}" if tx["ul"] else "—"
             vals = [self.hhmm(p.t[i], True), f"{p.az[i]:.0f}°", f"{p.el[i]:.0f}°", f"{p.rng[i]:.0f}",
-                    f"{core.doppler(mid(tx['dl']), p.rate[i]) / 1e6:.4f}", up, f"{p.sig[i]:+.0f}",
+                    f"{core.doppler(mid(tx['dl']), p.rate[i]) / 1e6:.4f}", up,
+                    f"{core.doppler(mid(bcn['dl']), p.rate[i]) / 1e6:.4f}" if bcn else "—", f"{p.sig[i]:+.0f}",
                     (T("sì") if p.beam[i] else T("fuori lobo")) if p.ok[i] else T("no")]
             for j, v in enumerate(vals):
                 self.track.setItem(r, j, Cell(v, color=(GREEN if p.beam[i] else AMBER) if p.ok[i] else MUTED))
+        self.show_beacon()
         self.repaint_views()
+
+    def show_beacon(self):
+        """Frequenza a cui si riceve il beacon in questo momento; fuori dal passaggio, quella all'AOS o al LOS."""
+        p = self.selected
+        if not p:
+            return
+        b, now = core.beacon(p.sat, p.mode["tx"]), time.time()
+        if not b:
+            self.details.beacon.setText("<b>Beacon</b> · " + L("nessuna frequenza nota", "no known frequency"))
+            return
+        nominal = sum(b["dl"]) / 2
+        real = core.doppler(nominal, float(np.interp(now, p.t, p.rate)))
+        when = L("all'AOS", "at AOS") if now < p.aos else L("al LOS", "at LOS") if now > p.los else L("ora", "now")
+        text = (f"<b>Beacon</b> {html.escape(b['mode'])} · {L('nominale', 'nominal')} {nominal / 1e6:.4f} · {when} "
+                f"<span style='font-size:18px; color:{GREEN}'><b>{real / 1e6:.4f} MHz</b></span> "
+                f"(Doppler {(real - nominal) / 1000:+.2f} kHz)")
+        if core.dial_offset(b):
+            text += f" · {L('sintonia in USB', 'USB dial')} <b>{(real - core.dial_offset(b)) / 1e6:.4f}</b>"
+        self.details.beacon.setText(text)
 
     def open_details(self, *_):
         if self.selected:
@@ -1417,6 +1444,8 @@ class Main(QMainWindow):
                             L(f"Punta a {p.az[a]:.0f}°, per {p.usable_s / 60:.0f} min\n",
                               f"Point to {p.az[a]:.0f}°, for {p.usable_s / 60:.0f} min\n") +
                             f"↓ {mhz(p.mode['tx']['dl'])}  ↑ {mhz(p.mode['tx']['ul'])}")
+        if self.details.isVisible():
+            self.show_beacon()
         if int(now) % 5 == 0:
             self.repaint_views()
         if now - self.last_load > 1800 and not self.thread and self.last_load:

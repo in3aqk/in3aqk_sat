@@ -31,6 +31,7 @@ viene bloccato: aprire *Impostazioni di Sistema → Privacy e sicurezza* e scegl
 - Elenca i passaggi con AOS, TCA, LOS, azimut, elevazione massima, durata, frequenze, tono e Doppler, e avvisa in anticipo.
 - L'elenco mostra solo l'essenziale: un clic sul passaggio apre la finestra con tutti i dettagli.
 - Per ogni satellite mostra tutte le frequenze: downlink, uplink, tono, modo, baud.
+- Nei dettagli del passaggio mostra la frequenza a cui si riceve il beacon in quel momento, corretta per il Doppler; per il BPSK lento anche la sintonia in USB.
 - Accanto al nome di ogni satellite riporta l'altro nome, se esiste: *AO-73 (FUNCUBE-1)*.
 - Priorità: ISS, poi il verso preferito, poi lineari SSB, digitali, FM. Di partenza vengono prima i satelliti con uplink UHF e downlink VHF (U/v),
   perché trasmettere in 144 MHz spesso disturba la ricezione in 435 MHz; si cambia nelle *Impostazioni*. Chi coincide con un passaggio più importante appare in grigio.
